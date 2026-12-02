@@ -15,7 +15,50 @@ class t_laporan_pekerjaan extends \App\Models\BasicModels\t_laporan_pekerjaan
         parent::__construct();
         $this->helper = new Helper();
         $this->approval = new Approval();
+        $this->joins = [
+            "t_pengajuan_pekerjaan.id=t_laporan_pekerjaan.t_pengajuan_pekerjaan_id",
+            "m_branch.id=t_laporan_pekerjaan.m_branch_id",
+            "m_kary.id=t_laporan_pekerjaan.request_id",
+            "m_kary.id=t_laporan_pekerjaan.pic_id",
+            "m_general.id=t_laporan_pekerjaan.jenis_pekerjaan_id",
+            "m_divisi.id=t_laporan_pekerjaan.m_divisi_id",
+            "m_divisi.id=t_laporan_pekerjaan.m_divisi_pic_id",
+        ];
+    }
 
+    public function t_pengajuan_pekerjaan(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\t_pengajuan_pekerjaan', 't_pengajuan_pekerjaan_id', 'id');
+    }
+
+    public function m_branch(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_branch', 'm_branch_id', 'id');
+    }
+
+    public function request(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_kary', 'request_id', 'id');
+    }
+
+    public function pic(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_kary', 'pic_id', 'id');
+    }
+
+    public function jenis_pekerjaan(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_general', 'jenis_pekerjaan_id', 'id');
+    }
+
+    public function m_divisi(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_divisi', 'm_divisi_id', 'id');
+    }
+
+    public function m_divisi_pic(): \BelongsTo
+    {
+        return $this->belongsTo('App\Models\BasicModels\m_divisi', 'm_divisi_pic_id', 'id');
     }
     
     public $fileColumns    = [ /*file_column*/ ];

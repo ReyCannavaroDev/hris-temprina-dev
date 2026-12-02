@@ -555,7 +555,7 @@ const landing = reactive({
       //     : ""
       // }`,
       searchfield:
-        "this.start_date, pic.nama_lengkap,request.nama_lengkap, jenis_pekerjaan.value, this.pekerjaan",
+        "this.start_date, m_branch.name, request.nama_lengkap, pic.nama_lengkap, jenis_pekerjaan.value, this.pekerjaan, this.status",
     },
     onsuccess(response) {
       response.page = response.current_page;

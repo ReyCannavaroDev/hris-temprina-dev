@@ -587,15 +587,9 @@ const landing = reactive({
       join: true,
       where: data?.m_branch_id
         ? `this.m_branch_id = ${data.m_branch_id}`
-        : null
-
-      // where: `${
-      //   store.user.data?.user_type?.toLowerCase() === "user"
-      //     ? `this.request_id=${store.user.data.m_kary_id}`
-      //     : ""
-      // }`,
-      // searchfield:
-      //   "this.start_date, pic.nama_lengkap,request.nama_lengkap, jenis_pekerjaan.value, this.pekerjaan",
+        : null,
+      searchfield:
+        "this.start_date, m_branch.name, request.nama_lengkap, pic.nama_lengkap, jenis_pekerjaan.value, this.pekerjaan, this.score, this.status",
     },
     onsuccess(response) {
       response.page = response.current_page;
