@@ -149,8 +149,10 @@
                   url: `${store.server.url_backend}/operation/m_kary`,
                   headers: { 'Content-Type': 'Application/json', Authorization: `${store.user.token_type} ${store.user.token}`},
                   params: {
-                    simplest:true,
-                    searchfield:'this.id, this.nama_depan, this.nama_belakang, this.nama_lengkap, this.nik, m_divisi.nama, m_zona.nama, m_dir.nama',
+                    simplest: true,
+                    join: true,
+                    scopes: 'divisi',
+                    searchfield: 'this.id, this.nama_depan, this.nama_belakang, this.nama_lengkap, this.nik, m_branch.name, m_general.value, m_divisi.name_old',
                   }
                 }" placeholder="Pilih Karyawan" label="" :check="false" :columns="[
               {
@@ -200,8 +202,9 @@
               },
               {
                 flex: 1,
-                field: 'm_divisi.nama',
+                field: 'm_general.value',
                 headerName: 'Divisi',
+                valueGetter: (p) => (p.data?.nama_divisi && p.data.nama_divisi !== '-') ? p.data.nama_divisi : ((p.data?.['m_divisi.name_old'] && p.data['m_divisi.name_old'] !== '-') ? p.data['m_divisi.name_old'] : (p.data?.['m_divisi.name'] && isNaN(p.data['m_divisi.name']) ? p.data['m_divisi.name'] : '-')),
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
@@ -229,16 +232,18 @@
               values.m_divisi_id = null
               values.m_branch_id = null
              }" @update:valueFull="(v)=>{
-              values.m_divisi_id = v.['m_divisi_id']
-              values.m_branch_id = v.['m_branch_id']
+              values.m_divisi_id = v?.['m_divisi_id'] || v?.['m_divisi.id'] || null
+              values.m_branch_id = v?.['m_branch_id'] || v?.['m_branch.id'] || null
               $log(v)
               }" :errorText="formErrors.request_id?'failed':''" :hints="formErrors.request_id" valueField="id"
             displayField="nama_lengkap" :api="{
                   url: `${store.server.url_backend}/operation/m_kary`,
                   headers: { 'Content-Type': 'Application/json', Authorization: `${store.user.token_type} ${store.user.token}`},
                   params: {
-                    join:false,
-                    scopes: 'jabatan',
+                    simplest: true,
+                    join: true,
+                    scopes: 'divisi',
+                    searchfield: 'this.id, this.nama_depan, this.nama_belakang, this.nama_lengkap, this.nik, m_branch.name, m_general.value, m_divisi.name_old',
                   }
                 }" placeholder="Pilih Karyawan" label="" :check="false" :columns="[
               {
@@ -270,8 +275,18 @@
               },
               {
                 flex: 1,
+                field: 'm_branch.name',
+                headerName: 'Cabang',
+                sortable: false, 
+                resizable: true, 
+                filter: 'ColFilter',
+                cellClass: ['border-r', '!border-gray-200', 'justify-center']
+              },
+              {
+                flex: 1,
                 field: 'm_zona.nama',
                 headerName: 'Zona',
+                hide: true,
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
@@ -281,6 +296,7 @@
                 flex: 1,
                 field: 'm_dir.nama',
                 headerName: 'Direktorat',
+                hide: true,
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
@@ -288,8 +304,9 @@
               },
               {
                 flex: 1,
-                field: 'm_divisi.nama',
+                field: 'm_general.value',
                 headerName: 'Divisi',
+                valueGetter: (p) => (p.data?.nama_divisi && p.data.nama_divisi !== '-') ? p.data.nama_divisi : ((p.data?.['m_divisi.name_old'] && p.data['m_divisi.name_old'] !== '-') ? p.data['m_divisi.name_old'] : (p.data?.['m_divisi.name'] && isNaN(p.data['m_divisi.name']) ? p.data['m_divisi.name'] : '-')),
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
@@ -299,6 +316,7 @@
                 flex: 1,
                 field: 'm_dept.nama',
                 headerName: 'Departemen',
+                hide: true,
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
@@ -348,8 +366,10 @@
                   url: `${store.server.url_backend}/operation/m_kary`,
                   headers: { 'Content-Type': 'Application/json', Authorization: `${store.user.token_type} ${store.user.token}`},
                   params: {
-                    simplest:true,
-                    searchfield:'this.id, this.nama_depan, this.nama_belakang, this.nama_lengkap, this.nik, m_divisi.nama, m_zona.nama, m_dir.nama',
+                    simplest: true,
+                    join: true,
+                    scopes: 'divisi',
+                    searchfield: 'this.id, this.nama_depan, this.nama_belakang, this.nama_lengkap, this.nik, m_branch.name, m_general.value, m_divisi.name_old',
                   }
                 }" placeholder="Pilih Karyawan" label="" :check="false" :columns="[
               {
@@ -399,8 +419,9 @@
               },
               {
                 flex: 1,
-                field: 'm_divisi.nama',
+                field: 'm_general.value',
                 headerName: 'Divisi',
+                valueGetter: (p) => (p.data?.nama_divisi && p.data.nama_divisi !== '-') ? p.data.nama_divisi : ((p.data?.['m_divisi.name_old'] && p.data['m_divisi.name_old'] !== '-') ? p.data['m_divisi.name_old'] : (p.data?.['m_divisi.name'] && isNaN(p.data['m_divisi.name']) ? p.data['m_divisi.name'] : '-')),
                 sortable: false, 
                 resizable: true, 
                 filter: 'ColFilter',
