@@ -1094,7 +1094,7 @@ async function onSave() {
 
     const detail_filter = inDetailArr.value;
 
-    if (store.user.data?.m_os_id) {
+    if (!values.m_company_outsourcing_id && Number(store.user.data?.m_os_id) > 0) {
         values.m_company_outsourcing_id = store.user.data.m_os_id
     }
 
