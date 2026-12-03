@@ -18,13 +18,13 @@
       Authorization: `${store.user.token_type} ${store.user.token}`
     },
     params: {
-      m_subcomp_id : `${data.subcomp_id}`,
-      m_branch_id : `${data.branch_id}`,
-      m_divisi_id : !isUserHC ? `${data.divisi_id || 0}` : null,
+      m_subcomp_id : data.subcomp_id || null,
+      m_branch_id : data.branch_id || null,
+      m_divisi_id : !isUserHC ? (data.divisi_id || 0) : null,
       where: !isUserHC && data.divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${data.divisi_id}` : `this.is_active='true'`,
       simplest: true,
-      join: isUserHC ? false : true,
-      scopes: isUserHC ? 'landing,nonos' : 'nonos,respo',
+      join: true,
+      scopes: isUserHC ? 'landing,nonos,respo' : 'nonos,respo',
       searchfield: 'this.nama_lengkap,m_posisi.name,m_branch.name'
     }
   }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="SO" :check="true" @add="multiCreate" :columns="[
@@ -133,8 +133,9 @@
       <label class="col-span-12">Branch</label>
       <FieldSelect :bind="{ disabled: !actionText || !isUserHC, clearable: false }" :value="values.m_branch_id"
         @input="v => {
+          const prevBranch = values.m_branch_id;
           values.m_branch_id = v;
-          if (isUserHC) {
+          if (isUserHC && prevBranch && v !== prevBranch) {
             values.m_divisi_id = null;
             values.m_kary_id = [];
           }
@@ -172,7 +173,7 @@
 
     <div>
       <label class="col-span-12">Karyawan</label>
-      <FieldSelect :key="values.m_branch_id + '_' + values.m_divisi_id" :bind="{ disabled: !actionText, clearable: false, multiple: true }" :value="values.m_kary_id"
+      <FieldSelect :key="(values.m_branch_id || data.branch_id || '') + '_' + (values.m_divisi_id || '')" :bind="{ disabled: !actionText, clearable: false, multiple: true }" :value="values.m_kary_id"
         @input="v => values.m_kary_id = v" :errorText="formErrors.m_kary_id ? 'failed' : ''" :hints="formErrors.m_kary_id"
         valueField="id" displayField="nama_lengkap" :api="{
         url: `${store.server.url_backend}/operation/m_kary`,
@@ -180,9 +181,9 @@
         params: {
           transform: true,
           scopes: 'respo,nonos',
-          m_subcomp_id: values.m_subcomp_id,
-          m_branch_id: values.m_branch_id,
-          m_divisi_id: values.m_divisi_id,
+          m_subcomp_id: values.m_subcomp_id || data.subcomp_id || null,
+          m_branch_id: values.m_branch_id || data.branch_id || null,
+          m_divisi_id: values.m_divisi_id || null,
           where: values.m_divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${values.m_divisi_id}` : `this.is_active='true'`,
         }
         }" placeholder="Pilih Karyawan" label="" fa-icon="" :check="false" />
@@ -191,7 +192,7 @@
     <div>
       <label class="col-span-12">Deskripsi</label>
       <FieldX type="textarea" :bind="{ readonly: !actionText }" :value="values.desc"
-        :errorText="formErrors.desc?'failed':''" @input="v=>values.desc=v" :hints="formErrors.desc" placeholder=""
+        :errorText="formErrors.desc?'failed':''" @input="v=>values.desc=v" :hints="formErrors.desc" placeholder="Deskripsi (Opsional)"
         label="" fa-icon="" :check="false" />
     </div>
 

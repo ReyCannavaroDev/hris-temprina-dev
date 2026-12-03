@@ -128,10 +128,20 @@ const changedValues = []
 const values = reactive({
   status: 'AKTIF',
   m_kary_id: route.query.isKaryId
-    ? (Array.isArray(route.query.isKaryId) ? route.query.isKaryId : String(route.query.isKaryId).split(',')).map(Number)
+    ? (Array.isArray(route.query.isKaryId) ? route.query.isKaryId : String(route.query.isKaryId).split(',')).map(Number).filter(n => !isNaN(n) && n > 0)
     : [],
-  atasan_id: store.user.data.m_kary_id
+  atasan_id: store.user.data?.m_kary_id
 })
+
+const defaultValues = () => {
+  values.status = 'AKTIF'
+  if (!Array.isArray(values.m_kary_id)) {
+    values.m_kary_id = []
+  }
+}
+
+// Inisialisasi respo secara sinkron agar filter langsung aktif sebelum TableApi mount
+reloadRespo()
 
 const onReset = async (alert = false) => {
   let next = false
@@ -372,17 +382,21 @@ const activeBtn = ref()
 const infoOutstanding = ref(null)
 
 onBeforeMount(async () => {
-  await loadLoggedInKaryawan()
   reloadRespo()
-  console.log('jarwok', data.subcomp_id)
+  await loadLoggedInKaryawan()
+  if (apiTable.value) {
+    apiTable.value.reload()
+  }
 })
 
 function multiCreate(items) {
   if (!items || !Array.isArray(items)) return;
-  console.log('Isi items:', items)
-  const ids = (items || []).map(i => i.id).filter(Boolean)
-  console.log('Hasil map IDs:', ids)
-  router.push(`${route.path}/create?isKaryId=${ids}&ts=${Date.now()}`)
+  const ids = (items || [])
+    .map(i => (typeof i === 'object' && i !== null ? (i.id ?? i.m_kary_id ?? i['m_kary.id']) : i))
+    .map(Number)
+    .filter(n => !isNaN(n) && n > 0)
+  if (ids.length === 0) return;
+  router.push(`${route.path}/create?isKaryId=${ids.join(',')}&ts=${Date.now()}`)
 }
 
 
@@ -553,6 +567,7 @@ const landing = reactive({
     params: computed(() => {
       const params = {
         kary_id: store.user.data.m_kary_id ?? 0,
+        respo_id: data.respo_id || null,
         m_subcomp_id: data.subcomp_id || null,
         m_branch_id: data.branch_id || null,
         m_divisi_id: !isUserHC.value ? (data.divisi_id || null) : null,

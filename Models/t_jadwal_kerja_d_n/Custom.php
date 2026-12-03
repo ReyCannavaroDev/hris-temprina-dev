@@ -9,6 +9,8 @@ namespace App\Models\CustomModels;
  */
 class t_jadwal_kerja_d_n extends \App\Models\BasicModels\t_jadwal_kerja_d_n
 {
+    public $required = ["m_kary_id", "status"];
+
     public function __construct()
     {
         parent::__construct();
@@ -90,6 +92,10 @@ class t_jadwal_kerja_d_n extends \App\Models\BasicModels\t_jadwal_kerja_d_n
         unset($arrayData['t_jadwal_kerja_det_hari']);
         unset($arrayData['detailArr']);
 
+        if (!isset($arrayData['desc']) || $arrayData['desc'] === null) {
+            $arrayData['desc'] = '';
+        }
+
         return [
             "model" => $model,
             "data"  => $arrayData
@@ -134,6 +140,10 @@ class t_jadwal_kerja_d_n extends \App\Models\BasicModels\t_jadwal_kerja_d_n
         unset($arrayData['t_jadwal_kerja_d_hari_n']);
         unset($arrayData['t_jadwal_kerja_det_hari']);
         unset($arrayData['detailArr']);
+
+        if (!isset($arrayData['desc']) || $arrayData['desc'] === null) {
+            $arrayData['desc'] = '';
+        }
 
         return [
             "model" => $model,
@@ -336,6 +346,22 @@ class t_jadwal_kerja_d_n extends \App\Models\BasicModels\t_jadwal_kerja_d_n
         }
         if (empty($m_os_id) || $m_os_id === "null" || $m_os_id === "undefined") {
             $m_os_id = null;
+        }
+
+        // Fallback baca cabang/subcomp dari respo_id jika parameter belum terkirim
+        $respoId = request("respo_id");
+        if ((empty($m_branch_id) || empty($m_subcomp_id)) && !empty($respoId) && is_numeric($respoId)) {
+            try {
+                $respoRow = \DB::table('m_respo')->where('id', $respoId)->first();
+                if ($respoRow) {
+                    if (empty($m_branch_id) && !empty($respoRow->m_branch_id)) {
+                        $m_branch_id = $respoRow->m_branch_id;
+                    }
+                    if (empty($m_subcomp_id) && !empty($respoRow->m_subcomp_id)) {
+                        $m_subcomp_id = $respoRow->m_subcomp_id;
+                    }
+                }
+            } catch (\Throwable $e) {}
         }
 
         // Decode JSON array strings if sent as "[1]" or "[1,2]"
