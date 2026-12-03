@@ -113,33 +113,28 @@ class m_divisi extends \App\Models\BasicModels\m_divisi
      */
     public function scopeLandingDivisi($query)
     {
+        $query->leftJoin('m_general as name', function ($join) {
+            $join->on(\DB::raw('CAST(m_divisi.name AS text)'), '=', \DB::raw('CAST(name.id AS text)'));
+        })
+        ->leftJoin('m_divisi as parent_d', 'parent_d.id', '=', 'm_divisi.parent_id')
+        ->leftJoin('m_general as parent_gen', function ($join) {
+            $join->on(\DB::raw('CAST(parent_d.name AS text)'), '=', \DB::raw('CAST(parent_gen.id AS text)'));
+        });
+
         $search = app()->request->search;
         if (!empty($search)) {
             $keyword = trim($search);
             return $query->where(function ($q) use ($keyword) {
                 $q->where('m_divisi.nomor', 'ILIKE', "%{$keyword}%")
                   ->orWhereRaw('LOWER(COALESCE(m_divisi.name_old, CAST(m_divisi.name AS text), \'\')) ~* ?', [$keyword])
-                  ->orWhereExists(function ($sub) use ($keyword) {
-                      $sub->select(\DB::raw(1))
-                          ->from('m_general')
-                          ->whereRaw('CAST(m_general.id AS text) = CAST(m_divisi.name AS text)')
-                          ->whereRaw('LOWER(m_general.value::text) ~* ?', [$keyword]);
-                  })
+                  ->orWhereRaw('LOWER(COALESCE(name.value::text, \'\')) ~* ?', [$keyword])
                   ->orWhereExists(function ($sub) use ($keyword) {
                       $sub->select(\DB::raw(1))
                           ->from('m_branch')
                           ->whereColumn('m_branch.id', 'm_divisi.m_branch_id')
                           ->whereRaw('LOWER(m_branch.name::text) ~* ?', [$keyword]);
                   })
-                  ->orWhereExists(function ($sub) use ($keyword) {
-                      $sub->select(\DB::raw(1))
-                          ->from('m_divisi as parent_d')
-                          ->whereColumn('parent_d.id', 'm_divisi.parent_id')
-                          ->where(function($w) use ($keyword) {
-                              $w->where('parent_d.nomor', 'ILIKE', "%{$keyword}%")
-                                ->orWhereRaw('LOWER(COALESCE(parent_d.name_old, CAST(parent_d.name AS text), \'\')) ~* ?', [$keyword]);
-                          });
-                  });
+                  ->orWhereRaw('LOWER(COALESCE(parent_d.nomor, parent_d.name_old, parent_gen.value::text, \'\')) ~* ?', [$keyword]);
             });
         }
         return $query;

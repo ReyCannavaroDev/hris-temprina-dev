@@ -365,10 +365,11 @@ const landing = reactive({
     params: {
       paginate: 25,
       simplest: true,
+      join: true,
       order_by: "nomor",
 		  // order_type: "ASC",
       scopes: 'LandingDivisi',
-      searchfield: 'this.id, this.nomor, m_branch.name, parent.nomor, this.is_active'
+      searchfield: 'this.nomor, m_branch.name, name.value, parent_gen.value'
     },
     onsuccess(response) {
       response.page = response.current_page
@@ -417,7 +418,7 @@ const landing = reactive({
     cellClass: [ 'border-r', '!border-gray-200', 'justify-start']
   },
   {
-    field: 'parent.name',
+    field: 'parent_gen.value',
     headerName: 'Parent',
     filter: true,
     sortable: true,
@@ -427,7 +428,7 @@ const landing = reactive({
     wrapText:true,
     cellClass: [ 'border-r', '!border-gray-200', 'justify-start'],
     valueGetter: (p) => {
-      const val = p.data?.['parent.name'] || p.data?.parent_name || p.data?.parent?.name
+      const val = p.data?.['parent.name'] || p.data?.parent_name || p.data?.['parent_gen.value'] || p.data?.parent?.name
       if (val && val !== '-') return val
       if (p.data?.['parent.nomor']) return `[${p.data['parent.nomor']}]`
       return '-'
