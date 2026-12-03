@@ -1623,6 +1623,7 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             $data["checkout_long"] = $req->long;
             $data["checkout_address"] = $req->address;
         }
+        $data["client_ip"] = $clientIp;
         return $this->helper->customResponse("OK", 200, $data);
     }
 

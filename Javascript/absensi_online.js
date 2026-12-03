@@ -75,6 +75,11 @@ const form = reactive({
   attending: "",
   address: "",
   distance_check: null,
+  client_ip: "",
+  region: "",
+  is_ip_scope: false,
+  is_ip_denied: false,
+  denied_message: "",
 });
 
 
@@ -365,6 +370,11 @@ async function getDistance(lat, long) {
     const resultJson = await res?.json();
     const data = resultJson.data;
     form.distance_check = data?.on_scope;
+    form.client_ip = data?.client_ip || '';
+    form.region = data?.region || '';
+    form.is_ip_scope = Boolean(data?.is_ip_scope);
+    form.is_ip_denied = Boolean(data?.is_ip_denied);
+    form.denied_message = data?.denied_message || '';
   } catch (err) {
     swal.fire({
       icon: 'error',

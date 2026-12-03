@@ -57,9 +57,24 @@
           <td class="align-top pb-2">{{form.address}}</td>
         </tr>
         <tr>
+          <td class="align-top font-semibold">IP Perangkat</td>
+          <td class="px-2 align-top font-semibold">:</td>
+          <td class="align-top pb-2">
+            <span v-if="form.client_ip" class="font-mono text-xs px-2 py-0.5 rounded border" :class="form.is_ip_denied ? 'bg-red-50 text-red-700 border-red-300' : (form.is_ip_scope ? 'bg-green-50 text-green-700 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300')">
+              {{ form.client_ip }}
+            </span>
+            <span v-else class="text-xs text-gray-400 italic">Mendeteksi...</span>
+            <span v-if="form.is_ip_scope" class="ml-1.5 text-xs text-green-600 font-medium">(Terhubung IP Kantor: {{ form.region }})</span>
+            <span v-else-if="form.is_ip_denied" class="ml-1.5 text-xs text-red-600 font-medium">({{ form.denied_message || 'IP Ditolak' }})</span>
+          </td>
+        </tr>
+        <tr>
           <td class="align-top font-semibold">Keterangan</td>
           <td class="px-2 align-top font-semibold">:</td>
-          <td :class="form.distance_check ? 'text-green-600 align-top':'text-red-600 align-top'">{{form.distance_check ? 'On Scope' : 'Out Scope'}}</td>
+          <td :class="form.distance_check ? 'text-green-600 align-top font-semibold':'text-red-600 align-top font-semibold'">
+            {{form.distance_check ? 'On Scope' : 'Out Scope'}}
+            <span v-if="form.distance_check && form.region" class="text-xs font-normal text-gray-600">({{ form.region }})</span>
+          </td>
         </tr>
       </table>
       <table class="mt-4 block lg:hidden">
@@ -68,14 +83,31 @@
         </tr>
         <tr>
           <td>&nbsp;</td>
-          <td class="align-top pb-6">{{form.address}}</td>
+          <td class="align-top pb-4">{{form.address}}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="align-top font-semibold">IP Perangkat :</td>
+        </tr>
+        <tr>
+          <td>&nbsp;</td>
+          <td class="align-top pb-4">
+            <span v-if="form.client_ip" class="font-mono text-xs px-2 py-0.5 rounded border" :class="form.is_ip_denied ? 'bg-red-50 text-red-700 border-red-300' : (form.is_ip_scope ? 'bg-green-50 text-green-700 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300')">
+              {{ form.client_ip }}
+            </span>
+            <span v-else class="text-xs text-gray-400 italic">Mendeteksi...</span>
+            <div v-if="form.is_ip_scope" class="text-xs text-green-600 mt-1">(Terhubung IP Kantor: {{ form.region }})</div>
+            <div v-else-if="form.is_ip_denied" class="text-xs text-red-600 mt-1">({{ form.denied_message || 'IP Ditolak' }})</div>
+          </td>
         </tr>
         <tr>
           <td colspan="2" class="align-top font-semibold">Keterangan :</td>
         </tr>
         <tr>
           <td>&nbsp;</td>
-          <td :class="form.distance_check ? 'text-green-600 align-top':'text-red-600 align-top'">{{form.distance_check ? 'On Scope' : 'Out Scope'}}</td>
+          <td :class="form.distance_check ? 'text-green-600 align-top font-semibold':'text-red-600 align-top font-semibold'">
+            {{form.distance_check ? 'On Scope' : 'Out Scope'}}
+            <span v-if="form.distance_check && form.region" class="text-xs font-normal text-gray-600">({{ form.region }})</span>
+          </td>
         </tr>
       </table>
     </div>
