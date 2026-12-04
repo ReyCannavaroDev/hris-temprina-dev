@@ -2021,7 +2021,6 @@ const activeBtn = ref()
 const statusFilter = ref(null)
 const tanpaJadwalOnly = ref(false)
 const tanpaJadwalCount = ref(null)
-const summaryJadwalError = ref(false)
 const page = ref(1)
 
 const escapeHtml = (str) => String(str ?? '')
@@ -2119,7 +2118,6 @@ onBeforeMount(async () => {
 })
 
 async function loadSummaryTanpaJadwal() {
-  summaryJadwalError.value = false
   try {
     const q = new URLSearchParams()
     if (data.subcomp_id) q.set('m_subcomp_id', data.subcomp_id)
@@ -2135,20 +2133,11 @@ async function loadSummaryTanpaJadwal() {
     tanpaJadwalCount.value = Number(json?.data?.count ?? json?.count ?? 0)
   } catch (err) {
     tanpaJadwalCount.value = null
-    summaryJadwalError.value = true
   }
 }
 
 function toggleTanpaJadwal() {
   tanpaJadwalOnly.value = !tanpaJadwalOnly.value
-  page.value = 1
-  apiTable.value?.reload()
-}
-
-function resetLandingFilter() {
-  activeBtn.value = null
-  statusFilter.value = null
-  tanpaJadwalOnly.value = false
   page.value = 1
   apiTable.value?.reload()
 }
@@ -2394,9 +2383,9 @@ const landing = reactive({
     cellRenderer: (params) => {
       const label = params.value || (params.data && params.data.jadwal_kerja_label);
       if (label) {
-        return `<span class="text-xs font-medium text-gray-800">${escapeHtml(label)}</span>`;
+        return escapeHtml(label);
       }
-      return `<span class="rounded px-2 py-0.5 text-xs font-semibold inline-block" style="background-color:#fffbeb;color:#92400e;border:1px solid #fcd34d;">Belum Diisi</span>`;
+      return `<span class="text-blue-700 font-semibold" style="color: #1d4ed8;">Belum Diisi</span>`;
     }
   },
   {

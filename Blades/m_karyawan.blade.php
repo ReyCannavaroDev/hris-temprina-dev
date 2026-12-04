@@ -1,55 +1,38 @@
 <!-- LANDING -->
 @if(!$req->has('id'))
   <div class="bg-white p-1 rounded-md min-h-[520px] border-t-10 border-gray-500">
-    <div class="flex flex-wrap justify-between items-center gap-2 px-2.5 py-2">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p class="text-sm font-medium text-gray-700">Filter Status :</p>
+    <div class="flex flex-wrap justify-between items-center gap-2 px-2.5 py-1">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p>Filter Status :</p>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" @click="filterShowData(true,1)"
             :aria-pressed="activeBtn === 1 ? 'true' : 'false'"
-            :class="activeBtn === 1?'bg-green-600 text-white hover:bg-green-500 border border-green-600':'border border-green-600 text-green-700 bg-white hover:bg-green-600 hover:text-white'"
-            class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-1">Active</button>
+            :class="activeBtn === 1?'bg-green-600 text-white hover:bg-green-400':'border border-green-600 text-green-600 bg-white hover:bg-green-600 hover:text-white'"
+            class="cursor-pointer duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-green-600">Active</button>
           <div class="flex my-auto h-4 w-0.5 bg-[#6E91D1]"></div>
           <button type="button" @click="filterShowData(false,2)"
             :aria-pressed="activeBtn === 2 ? 'true' : 'false'"
-            :class="activeBtn === 2?'bg-red-600 text-white hover:bg-red-500 border border-red-600':'border border-red-600 text-red-700 bg-white hover:bg-red-600 hover:text-white'"
-            class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-1">Inactive</button>
+            :class="activeBtn === 2?'bg-red-600 text-white hover:bg-red-400':'border border-red-600 text-red-600 bg-white hover:bg-red-600 hover:text-white'"
+            class="cursor-pointer duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-red-600">Inactive</button>
           <div class="flex my-auto h-4 w-0.5 bg-[#6E91D1]"></div>
           <button type="button" @click="toggleTanpaJadwal"
             :aria-pressed="tanpaJadwalOnly ? 'true' : 'false'"
-            :class="tanpaJadwalOnly?'bg-amber-700 text-white hover:bg-amber-800 border border-amber-700':'border border-amber-700 text-amber-800 bg-white hover:bg-amber-700 hover:text-white'"
-            class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-1">
-            Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold" v-text="'(' + tanpaJadwalCount + ')'"></span>
+            :class="tanpaJadwalOnly?'bg-blue-600 text-white hover:bg-blue-500':'border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white'"
+            class="cursor-pointer duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
+            Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1" v-text="'(' + tanpaJadwalCount + ')'"></span>
           </button>
         </div>
       </div>
       <div v-show="data?.can_create" class="flex flex-wrap items-center gap-2">
         <RouterLink :to="$route.path+'/create?'+(Date.parse(new Date()))"
-          class="cursor-pointer border border-blue-600 text-blue-700 bg-white hover:bg-blue-600 hover:text-white duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1">
+          class="cursor-pointer border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
           Create New
         </RouterLink>
         <button type="button" @click="syncData"
-          class="cursor-pointer border border-blue-600 text-blue-700 bg-white hover:bg-blue-600 hover:text-white duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1">
+          class="cursor-pointer border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
           Sync to ERP
         </button>
       </div>
-    </div>
-    <div v-if="tanpaJadwalOnly" class="mx-2.5 mb-2 px-3 py-2 rounded-md border border-amber-300 bg-amber-50 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
-      <span>
-        <template v-if="tanpaJadwalCount === 0">Semua karyawan aktif pada cabang/lingkup ini sudah memiliki jadwal kerja aktif.</template>
-        <template v-else>Menampilkan karyawan yang belum memiliki jadwal kerja aktif di menu Jadwal Kerja Karyawan (t_jadwal_kerja_kary).</template>
-      </span>
-      <button type="button" @click="resetLandingFilter"
-        class="cursor-pointer underline font-semibold text-amber-900 hover:text-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-600 rounded px-1">
-        Tampilkan Semua
-      </button>
-    </div>
-    <div v-else-if="summaryJadwalError" class="mx-2.5 mb-2 px-3 py-1.5 rounded-md border border-gray-200 bg-gray-50 text-gray-700 text-xs flex flex-wrap items-center justify-between gap-2">
-      <span>Ringkasan jumlah karyawan tanpa jadwal belum dapat dimuat.</span>
-      <button type="button" @click="loadSummaryTanpaJadwal"
-        class="cursor-pointer underline font-medium text-blue-700 hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-600 rounded px-1">
-        Muat Ulang
-      </button>
     </div>
     <hr>
     <TableApi ref='apiTable' :api="landing.api" :columns="landing.columns" :actions="landing.actions">
@@ -457,33 +440,19 @@
 
 
 
-              <!-- STATUS JADWAL KERJA AKTIF (Read-only dari t_jadwal_kerja_kary) -->
-              <div v-show="!isProfile && isRead" class="col-span-full mt-2">
-                <div v-if="loadingJadwalStatus" class="border border-gray-200 bg-gray-50 text-gray-700 rounded-md p-3 text-xs">
-                  Memeriksa status jadwal kerja aktif karyawan...
-                </div>
-                <div v-else-if="jadwalStatusError" class="border border-red-200 bg-red-50 text-red-800 rounded-md p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <span>{{ jadwalStatusError }}</span>
-                  <button type="button" @click="loadJadwalStatus(values.id)"
-                    class="cursor-pointer underline font-semibold text-red-900 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-600 rounded px-1">
-                    Coba Muat Ulang
+              <div v-show="!isProfile && isRead">
+                <label>Jadwal Kerja <span class="text-xs text-gray-400 font-normal">(Jadwal Kerja Karyawan)</span></label>
+                <div class="w-full mt-3 px-3 py-2 rounded border border-gray-300 bg-gray-50 text-sm flex items-center justify-between gap-2">
+                  <span v-if="loadingJadwalStatus" class="text-gray-500">Memuat...</span>
+                  <span v-else-if="jadwalStatusError" class="text-red-600">{{ jadwalStatusError }}</span>
+                  <span v-else-if="jadwalStatus.has_jadwal" class="text-gray-800">
+                    {{ jadwalStatus.label }}<span v-if="jadwalStatus.start_date" class="text-xs text-gray-500"> ({{ jadwalStatus.start_date }})</span>
+                  </span>
+                  <span v-else class="text-blue-700 font-semibold">Belum Diisi</span>
+                  <button v-if="jadwalStatusError" type="button" @click="loadJadwalStatus(values.id)"
+                    class="cursor-pointer text-xs text-blue-600 underline focus:outline-none focus:ring-2 focus:ring-blue-600 rounded">
+                    Muat Ulang
                   </button>
-                </div>
-                <div v-else-if="jadwalStatus.has_jadwal" class="border border-green-300 bg-green-50 text-green-900 rounded-md p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div class="font-semibold text-sm text-green-900">Jadwal Kerja Aktif: {{ jadwalStatus.label }}</div>
-                    <div class="text-green-800 mt-0.5">
-                      Dikelola melalui menu Jadwal Kerja Karyawan (t_jadwal_kerja_kary)<span v-if="jadwalStatus.nomor"> · No. {{ jadwalStatus.nomor }}</span><span v-if="jadwalStatus.start_date"> · Berlaku mulai {{ jadwalStatus.start_date }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div v-else class="border border-amber-300 bg-amber-50 text-amber-900 rounded-md p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div class="font-semibold text-sm text-amber-900">Jadwal Kerja: Belum Diisi</div>
-                    <div class="text-amber-800 mt-0.5">
-                      Karyawan ini belum terdaftar pada jadwal kerja aktif. Silakan atur melalui menu Jadwal Kerja Karyawan (t_jadwal_kerja_kary).
-                    </div>
-                  </div>
                 </div>
               </div>
 
