@@ -15,7 +15,15 @@
       </div>
     </div>
 
-    <div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" @click="downloadTemplateOs"
+        class="cursor-pointer border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-600 flex items-center gap-1">
+        <icon fa="download" size="sm" /> Download Template
+      </button>
+      <button type="button" @click="triggerUploadOsExcel"
+        class="cursor-pointer border border-green-600 text-green-600 bg-white hover:bg-green-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-green-600 flex items-center gap-1">
+        <icon fa="upload" size="sm" /> Upload Data
+      </button>
       <RouterLink :to="$route.path+'/create?'+(Date.parse(new Date()))"
         class="cursor-pointer border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
         Create New

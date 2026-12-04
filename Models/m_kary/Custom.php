@@ -760,6 +760,448 @@ class m_kary extends \App\Models\BasicModels\m_kary
     }
 
     /**
+     * Download template Excel untuk import massal karyawan OS (m_os_kary).
+     */
+    public function public_download_template_os($req = null)
+    {
+        $headers = [
+            "No. KTP (NIK)",
+            "NIP",
+            "Nama Depan",
+            "Nama Belakang",
+            "Jenis Kelamin",
+            "Tempat Lahir",
+            "Tanggal Lahir",
+            "No. Telepon",
+            "Alamat Asli",
+            "Cabang",
+            "Status Karyawan OS",
+            "PT Outsourcing",
+            "Tanggal Masuk",
+            "Posisi",
+        ];
+
+        $sampleRows = [
+            [
+                "3515010101990001",
+                "",
+                "Budi",
+                "Santoso",
+                "Laki-Laki",
+                "Sidoarjo",
+                "1999-01-01",
+                "081234567890",
+                "Jl. Contoh No. 1",
+                "HOLDING",
+                "KARYAWAN OUTSOURCE",
+                "PT Contoh OS",
+                date('Y-m-d'),
+                "Operator",
+            ],
+        ];
+
+        $fileName = "Format_Import_Karyawan_OS.xlsx";
+
+        if (class_exists('\Maatwebsite\Excel\Facades\Excel')) {
+            return Excel::download(
+                new class (collect($sampleRows), $headers) implements
+                    FromCollection,
+                    WithHeadings,
+                    \Maatwebsite\Excel\Concerns\ShouldAutoSize {
+                    protected $data;
+                    protected $headings;
+
+                    public function __construct($data, $headings)
+                    {
+                        $this->data = $data;
+                        $this->headings = $headings;
+                    }
+
+                    public function collection()
+                    {
+                        return $this->data;
+                    }
+
+                    public function headings(): array
+                    {
+                        return $this->headings;
+                    }
+                },
+                $fileName,
+                ExcelType::XLSX
+            );
+        }
+
+        $callback = function () use ($sampleRows, $headers) {
+            $file = fopen('php://output', 'w');
+            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+            fputcsv($file, $headers);
+            foreach ($sampleRows as $row) {
+                fputcsv($file, $row);
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, [
+            "Content-type" => "text/csv; charset=UTF-8",
+            "Content-Disposition" => "attachment; filename=Format_Import_Karyawan_OS.csv",
+            "Pragma" => "no-cache",
+            "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
+            "Expires" => "0",
+        ]);
+    }
+
+    public function custom_download_template_os($req = null)
+    {
+        return $this->public_download_template_os($req);
+    }
+
+    private function parseExcelDateValue($val)
+    {
+        if ($val === null || $val === '') {
+            return ['ok' => true, 'value' => null];
+        }
+
+        try {
+            if (is_numeric($val) && class_exists('\PhpOffice\PhpSpreadsheet\Shared\Date')) {
+                $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $val);
+                return ['ok' => true, 'value' => $dt->format('Y-m-d')];
+            }
+
+            $raw = trim((string) $val);
+            foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $fmt) {
+                try {
+                    $dt = Carbon::createFromFormat($fmt, $raw);
+                    if ($dt && $dt->format($fmt) === $raw) {
+                        return ['ok' => true, 'value' => $dt->format('Y-m-d')];
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+
+            return ['ok' => true, 'value' => Carbon::parse($raw)->format('Y-m-d')];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'value' => null];
+        }
+    }
+
+    /**
+     * Upload & import massal karyawan OS dari file Excel/CSV (validasi duplikat NIK & multi-tenant PT OS).
+     */
+    public function custom_upload_os_excel($req)
+    {
+        $validator = \Validator::make($req->all(), [
+            "file" => "required|mimes:xls,xlsx,csv,txt",
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Format file tidak valid. Gunakan file .xlsx, .xls, atau .csv.',
+            ], 422);
+        }
+
+        try {
+            $collection = Excel::toCollection(null, $req->file('file'));
+            $sheetRows = $collection[0] ?? collect();
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal membaca file Excel: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        $authUser = auth()->user();
+        $userOsId = $authUser->m_os_id ?? null;
+        if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
+            $userOsId = \DB::table('m_kary')
+                ->where('id', $authUser->m_kary_id)
+                ->value('m_company_outsourcing_id');
+        }
+
+        $branches = \DB::table('m_branch as b')
+            ->leftJoin('m_subcomp as sc', 'sc.id', '=', 'b.m_subcomp_id')
+            ->where('b.is_active', true)
+            ->select('b.id', 'b.name', 'b.m_subcomp_id', 'sc.m_comp_id')
+            ->get();
+        $branchByName = [];
+        $branchById = [];
+        foreach ($branches as $b) {
+            $branchByName[strtolower(trim((string) $b->name))] = $b;
+            $branchById[(int) $b->id] = $b;
+        }
+
+        $genderRows = \DB::table('m_general')
+            ->where('group', 'JENIS KELAMIN')
+            ->where('is_active', true)
+            ->select('id', 'value')
+            ->get();
+        $genderMap = [];
+        foreach ($genderRows as $g) {
+            $val = strtolower(trim((string) $g->value));
+            $genderMap[$val] = $g->id;
+            if (str_contains($val, 'laki')) {
+                $genderMap['l'] = $g->id;
+            } elseif (str_contains($val, 'perempuan') || str_contains($val, 'wanita')) {
+                $genderMap['p'] = $g->id;
+            }
+        }
+
+        $statusOsRows = \DB::table('m_general')
+            ->where('group', 'STATUS KARYAWAN OUTSOURCE')
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->select('id', 'value')
+            ->get();
+        $statusOsMap = [];
+        $defaultStatusOsId = null;
+        foreach ($statusOsRows as $st) {
+            if ($defaultStatusOsId === null) {
+                $defaultStatusOsId = $st->id;
+            }
+            $statusOsMap[strtolower(trim((string) $st->value))] = $st->id;
+        }
+
+        $ptOsRows = \DB::table('m_company_outsourcing')
+            ->where('is_active', true)
+            ->select('id', 'name')
+            ->get();
+        $ptOsMap = [];
+        foreach ($ptOsRows as $pt) {
+            $ptOsMap[strtolower(trim((string) $pt->name))] = $pt->id;
+        }
+
+        $posisiRows = \DB::table('m_posisi')
+            ->where('is_active', true)
+            ->select('id', 'name')
+            ->get();
+        $posisiMap = [];
+        foreach ($posisiRows as $pos) {
+            $posisiMap[strtolower(trim((string) $pos->name))] = $pos->id;
+        }
+
+        $existingNiks = [];
+        foreach (\DB::table('m_kary')->whereNotNull('nik')->pluck('nik') as $n) {
+            $key = trim((string) $n);
+            if ($key !== '') {
+                $existingNiks[$key] = true;
+            }
+        }
+        foreach (\DB::table('m_kary_det_kartu')->whereNotNull('ktp_no')->pluck('ktp_no') as $n) {
+            $key = trim((string) $n);
+            if ($key !== '') {
+                $existingNiks[$key] = true;
+            }
+        }
+
+        $reqBranchId = request('m_branch_id');
+        $fallbackBranch = (!empty($reqBranchId) && is_numeric($reqBranchId)) ? ($branchById[(int) $reqBranchId] ?? null) : null;
+        $reqSubcompId = request('m_subcomp_id');
+        $fallbackSubcompId = (!empty($reqSubcompId) && is_numeric($reqSubcompId)) ? (int) $reqSubcompId : null;
+
+        $seenInFile = [];
+        $preparedRows = [];
+        $errors = [];
+
+        foreach ($sheetRows as $index => $rawRow) {
+            if ($index === 0) {
+                continue;
+            }
+            $row = is_array($rawRow) ? $rawRow : $rawRow->toArray();
+            $nonEmpty = array_filter($row, fn($cell) => trim((string) $cell) !== '');
+            if (empty($nonEmpty)) {
+                continue;
+            }
+
+            $excelRow = $index + 1;
+            $nik = preg_replace('/\s+/', '', trim((string) ($row[0] ?? '')));
+            $nipInput = trim((string) ($row[1] ?? ''));
+            $namaDepan = trim((string) ($row[2] ?? ''));
+            $namaBelakang = trim((string) ($row[3] ?? ''));
+            $jkText = strtolower(trim((string) ($row[4] ?? '')));
+            $tempatLahir = trim((string) ($row[5] ?? ''));
+            $tglLahirParsed = $this->parseExcelDateValue($row[6] ?? null);
+            $noTlp = trim((string) ($row[7] ?? ''));
+            $alamatAsli = trim((string) ($row[8] ?? ''));
+            $cabangText = strtolower(trim((string) ($row[9] ?? '')));
+            $statusOsText = strtolower(trim((string) ($row[10] ?? '')));
+            $ptOsText = strtolower(trim((string) ($row[11] ?? '')));
+            $tglMasukParsed = $this->parseExcelDateValue($row[12] ?? null);
+            $posisiText = strtolower(trim((string) ($row[13] ?? '')));
+
+            if ($nik === '') {
+                $errors[] = "Baris {$excelRow}: No. KTP (NIK) wajib diisi.";
+                continue;
+            }
+            if (isset($seenInFile[$nik])) {
+                $errors[] = "Baris {$excelRow}: No. KTP ({$nik}) duplikat dengan baris {$seenInFile[$nik]} di file Excel.";
+                continue;
+            }
+            $seenInFile[$nik] = $excelRow;
+
+            if (isset($existingNiks[$nik])) {
+                $errors[] = "Baris {$excelRow}: No. KTP ({$nik}) sudah terdaftar di sistem.";
+                continue;
+            }
+            if ($namaDepan === '') {
+                $errors[] = "Baris {$excelRow}: Nama Depan wajib diisi.";
+                continue;
+            }
+            if (!$tglLahirParsed['ok']) {
+                $errors[] = "Baris {$excelRow}: Format Tanggal Lahir tidak valid (gunakan YYYY-MM-DD).";
+                continue;
+            }
+            if (!$tglMasukParsed['ok']) {
+                $errors[] = "Baris {$excelRow}: Format Tanggal Masuk tidak valid (gunakan YYYY-MM-DD).";
+                continue;
+            }
+
+            $branchObj = null;
+            if ($cabangText !== '') {
+                $branchObj = $branchByName[$cabangText] ?? null;
+                if (!$branchObj) {
+                    $errors[] = "Baris {$excelRow}: Cabang '{$row[9]}' tidak ditemukan.";
+                    continue;
+                }
+            } elseif ($fallbackBranch) {
+                $branchObj = $fallbackBranch;
+            }
+
+            $statusKaryId = $defaultStatusOsId;
+            if ($statusOsText !== '') {
+                if (!isset($statusOsMap[$statusOsText])) {
+                    $errors[] = "Baris {$excelRow}: Status Karyawan OS '{$row[10]}' tidak ditemukan.";
+                    continue;
+                }
+                $statusKaryId = $statusOsMap[$statusOsText];
+            }
+
+            $ptOsId = $userOsId ?: null;
+            if (!$ptOsId && $ptOsText !== '') {
+                if (!isset($ptOsMap[$ptOsText])) {
+                    $errors[] = "Baris {$excelRow}: PT Outsourcing '{$row[11]}' tidak ditemukan.";
+                    continue;
+                }
+                $ptOsId = $ptOsMap[$ptOsText];
+            }
+
+            $jkId = null;
+            if ($jkText !== '') {
+                if (!isset($genderMap[$jkText])) {
+                    $errors[] = "Baris {$excelRow}: Jenis Kelamin '{$row[4]}' tidak dikenali.";
+                    continue;
+                }
+                $jkId = $genderMap[$jkText];
+            }
+
+            $posisiId = null;
+            if ($posisiText !== '') {
+                if (!isset($posisiMap[$posisiText])) {
+                    $errors[] = "Baris {$excelRow}: Posisi '{$row[13]}' tidak ditemukan.";
+                    continue;
+                }
+                $posisiId = $posisiMap[$posisiText];
+            }
+
+            $namaLengkap = trim($namaDepan . ' ' . $namaBelakang);
+            $preparedRows[] = [
+                'nik' => $nik,
+                'nip' => $nipInput,
+                'nama_depan' => $namaDepan,
+                'nama_belakang' => $namaBelakang ?: null,
+                'nama_lengkap' => $namaLengkap,
+                'jk_id' => $jkId,
+                'tempat_lahir' => $tempatLahir ?: null,
+                'tgl_lahir' => $tglLahirParsed['value'],
+                'no_tlp' => $noTlp ?: null,
+                'alamat_asli' => $alamatAsli ?: null,
+                'm_branch_id' => $branchObj->id ?? null,
+                'm_subcomp_id' => $branchObj->m_subcomp_id ?? $fallbackSubcompId,
+                'm_comp_id' => $branchObj->m_comp_id ?? null,
+                'status_kary_id' => $statusKaryId,
+                'm_company_outsourcing_id' => $ptOsId,
+                'tgl_masuk' => $tglMasukParsed['value'] ?: date('Y-m-d'),
+                'm_posisi_id' => $posisiId,
+            ];
+        }
+
+        if (!empty($errors)) {
+            return response()->json([
+                'message' => 'Terdapat ' . count($errors) . ' baris bermasalah. Tidak ada data yang disimpan.',
+                'errors' => array_slice($errors, 0, 20),
+                'total_errors' => count($errors),
+            ], 422);
+        }
+
+        if (empty($preparedRows)) {
+            return response()->json([
+                'message' => 'File tidak berisi data karyawan untuk diunggah.',
+            ], 422);
+        }
+
+        $now = Carbon::now();
+        $expDateCuti = Carbon::now()->endOfYear()->toDateString();
+        $creatorId = $authUser->id ?? null;
+
+        try {
+            \DB::transaction(function () use ($preparedRows, $now, $expDateCuti, $creatorId) {
+                foreach ($preparedRows as $item) {
+                    $kode = @$this->helper->generateNomor("KODE KARYAWAN");
+                    $nipGen = @$this->helper->generateNomor("KODE NIP KARYAWAN");
+                    $nipFinal = $item['nip'] !== '' ? $item['nip'] : ('0' . $nipGen);
+
+                    $karyId = \DB::table('m_kary')->insertGetId([
+                        'kode' => $kode,
+                        'nip' => $nipFinal,
+                        'no_registrasi' => substr((string) $kode, -10),
+                        'nik' => $item['nik'],
+                        'nama_depan' => $item['nama_depan'],
+                        'nama_belakang' => $item['nama_belakang'],
+                        'nama_lengkap' => $item['nama_lengkap'],
+                        'jk_id' => $item['jk_id'],
+                        'tempat_lahir' => $item['tempat_lahir'],
+                        'tgl_lahir' => $item['tgl_lahir'],
+                        'no_tlp' => $item['no_tlp'],
+                        'alamat_asli' => $item['alamat_asli'],
+                        'm_branch_id' => $item['m_branch_id'],
+                        'm_subcomp_id' => $item['m_subcomp_id'],
+                        'm_comp_id' => $item['m_comp_id'],
+                        'status_kary_id' => $item['status_kary_id'],
+                        'm_company_outsourcing_id' => $item['m_company_outsourcing_id'],
+                        'tgl_masuk' => $item['tgl_masuk'],
+                        'm_posisi_id' => $item['m_posisi_id'],
+                        'exp_date_cuti' => $expDateCuti,
+                        'is_active' => true,
+                        'is_sync' => false,
+                        'creator_id' => $creatorId,
+                        'last_editor_id' => $creatorId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+
+                    \DB::table('m_kary_det_kartu')->insert([
+                        'm_kary_id' => $karyId,
+                        'ktp_no' => $item['nik'],
+                        'is_active' => true,
+                        'creator_id' => $creatorId,
+                        'last_editor_id' => $creatorId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            });
+
+            $inserted = count($preparedRows);
+            return response()->json([
+                'message' => "Berhasil mengimpor {$inserted} data karyawan OS.",
+                'inserted' => $inserted,
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal menyimpan data import: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Ringkasan jumlah karyawan aktif yang belum terhubung ke jadwal kerja aktif di t_jadwal_kerja_d_n.
      * Parameter type=os menghitung karyawan OS (kary_os + respo_os), default menghitung reguler (nonos + respo).
      */

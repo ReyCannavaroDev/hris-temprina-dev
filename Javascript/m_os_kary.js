@@ -1340,6 +1340,122 @@ function toggleTanpaJadwal() {
     apiTable.value?.reload()
 }
 
+async function downloadTemplateOs() {
+    try {
+        isRequesting.value = true
+        const headers = { Authorization: `${store.user.token_type} ${store.user.token}` }
+        let res = await fetch(`${store.server.url_backend}/operation${endpointApi}/download_template_os`, { headers }).catch(() => null)
+        if (!res || !res.ok) {
+            res = await fetch(`${store.server.url_backend}/public${endpointApi}/download_template_os`).catch(() => null)
+        }
+        if (res && res.ok) {
+            const blob = await res.blob()
+            const disposition = res.headers.get('content-disposition') || ''
+            const match = disposition.match(/filename="?([^"]+)"?/i)
+            const filename = match ? match[1] : 'Format_Import_Karyawan_OS.xlsx'
+            const url = window.URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = filename
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            window.URL.revokeObjectURL(url)
+            return
+        }
+    } catch (e) {
+    } finally {
+        isRequesting.value = false
+    }
+
+    // Fallback CSV jika endpoint download tidak dapat dijangkau
+    const csvHeaders = [
+        'No. KTP (NIK)', 'NIP', 'Nama Depan', 'Nama Belakang', 'Jenis Kelamin',
+        'Tempat Lahir', 'Tanggal Lahir', 'No. Telepon', 'Alamat Asli', 'Cabang',
+        'Status Karyawan OS', 'PT Outsourcing', 'Tanggal Masuk', 'Posisi'
+    ]
+    const today = new Date().toISOString().slice(0, 10)
+    const sample = [
+        '3515010101990001', '', 'Budi', 'Santoso', 'Laki-Laki',
+        'Sidoarjo', '1999-01-01', '081234567890', 'Jl. Contoh No. 1', 'HOLDING',
+        'KARYAWAN OUTSOURCE', 'PT Contoh OS', today, 'Operator'
+    ]
+    const csvContent = '\uFEFF' + [csvHeaders.join(','), sample.join(',')].join('\r\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'Format_Import_Karyawan_OS.csv'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+}
+
+function triggerUploadOsExcel() {
+    const fileInput = document.createElement('input')
+    fileInput.type = 'file'
+    fileInput.accept = '.xlsx,.xls,.csv'
+    fileInput.style.display = 'none'
+    fileInput.addEventListener('change', handleUploadOsExcel)
+    fileInput.click()
+}
+
+async function handleUploadOsExcel(event) {
+    const file = event.target?.files?.[0]
+    if (!file) return
+
+    const ext = (file.name.split('.').pop() || '').toLowerCase()
+    if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+        swal.fire({
+            icon: 'error',
+            text: 'Format file harus .xlsx, .xls, atau .csv.'
+        })
+        return
+    }
+
+    const formData = new FormData()
+    formData.append('file', file)
+    if (data.branch_id && data.branch_id !== 'undefined' && data.branch_id !== 'null') {
+        formData.append('m_branch_id', data.branch_id)
+    }
+    if (data.subcomp_id && data.subcomp_id !== 'undefined' && data.subcomp_id !== 'null') {
+        formData.append('m_subcomp_id', data.subcomp_id)
+    }
+
+    try {
+        isRequesting.value = true
+        const res = await fetch(`${store.server.url_backend}/operation${endpointApi}/upload_os_excel`, {
+            method: 'POST',
+            headers: {
+                Authorization: `${store.user.token_type} ${store.user.token}`
+            },
+            body: formData
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+            const listErr = Array.isArray(json.errors) && json.errors.length
+                ? '\n\n' + json.errors.join('\n')
+                : ''
+            throw new Error((json.message || 'Gagal mengunggah file.') + listErr)
+        }
+
+        await swal.fire({
+            icon: 'success',
+            text: json.message || 'Data karyawan OS berhasil diimpor.'
+        })
+        apiTable.value?.reload()
+        loadSummaryTanpaJadwal()
+    } catch (err) {
+        swal.fire({
+            icon: 'error',
+            text: err?.message || String(err)
+        })
+    } finally {
+        isRequesting.value = false
+    }
+}
+
 onBeforeMount(async () => {
     reloadRespo()
     loadSummaryTanpaJadwal()
