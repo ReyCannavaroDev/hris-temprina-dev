@@ -33,22 +33,25 @@ class mCompetencyTest extends TestCase
         $payload = [
 		    "id" => "bigint:optional:autocreate",
 		    "m_posisi_id" => "bigint:optional",
-		    "desc" => "text:required",
+		    "desc" => "text:optional",
 		    "is_active" => "boolean:optional",
 		    "creator_id" => "integer:optional",
 		    "last_editor_id" => "integer:optional",
 		    "created_at" => "datetime:optional:autocreate",
 		    "updated_at" => "datetime:optional:autocreate",
+		    "m_branch_id" => "bigint:optional",
 		    "m_competency_d" => [
 		        [
 		            "id" => "bigint:optional:autocreate",
 		            "m_competency_id" => "bigint:optional:autocreate",
-		            "competency" => "text:required",
+		            "competency" => "text:optional",
 		            "is_active" => "boolean:optional",
 		            "creator_id" => "integer:optional",
 		            "last_editor_id" => "integer:optional",
 		            "created_at" => "datetime:optional:autocreate",
-		            "updated_at" => "datetime:optional:autocreate"
+		            "updated_at" => "datetime:optional:autocreate",
+		            "m_kompetensi_kamus_id" => "bigint:optional",
+		            "level_standar" => "integer:optional"
 		        ]
 		    ]
 		];

@@ -14,10 +14,10 @@ class m_assessment_kary extends Model
     protected $table    = 'm_assessment_kary';
     protected $guarded  = ['id'];
     protected $casts    = ['created_at'=> 'datetime:d-m-Y','updated_at'=>'datetime:d-m-Y'];
-    protected $fillable = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at"];
+    protected $fillable = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
 
-    public $columns     = ["id","m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at"];
-    public $columnsFull = ["id:bigint","m_comp_id:bigint","m_subcomp_id:bigint","m_branch_id:bigint","m_divisi_id:bigint","deskripsi:string:191","type:bigint","is_active:boolean","creator_id:integer","last_editor_id:integer","created_at:datetime","updated_at:datetime"];
+    public $columns     = ["id","m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
+    public $columnsFull = ["id:bigint","m_comp_id:bigint","m_subcomp_id:bigint","m_branch_id:bigint","m_divisi_id:bigint","deskripsi:string:191","type:bigint","is_active:boolean","creator_id:integer","last_editor_id:integer","created_at:datetime","updated_at:datetime","kategori:string:50"];
     public $rules       = [];
     public $joins       = ["m_comp.id=m_assessment_kary.m_comp_id","m_subcomp.id=m_assessment_kary.m_subcomp_id","m_branch.id=m_assessment_kary.m_branch_id","m_divisi.id=m_assessment_kary.m_divisi_id","m_general.id=m_assessment_kary.type"];
     public $details     = ["m_assessment_kary_d"];
@@ -26,9 +26,9 @@ class m_assessment_kary extends Model
     public $detailsHeirs= [];
     public $unique      = [];
     public $required    = ["m_comp_id","deskripsi","type"];
-    public $createable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at"];
-    public $updateable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at"];
-    public $searchable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at"];
+    public $createable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
+    public $updateable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
+    public $searchable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
     public $deleteable  = true;
     public $cascade     = true;
     public $deleteOnUse = false;

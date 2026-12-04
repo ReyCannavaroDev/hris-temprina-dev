@@ -42,7 +42,8 @@ class mGradeTest extends TestCase
 		    "creator_id" => "integer:optional",
 		    "last_editor_id" => "integer:optional",
 		    "created_at" => "datetime:optional:autocreate",
-		    "updated_at" => "datetime:optional:autocreate"
+		    "updated_at" => "datetime:optional:autocreate",
+		    "tahun" => "integer:optional"
 		];
 
         $this->call('POST', '/operation/m_grade', $payload);

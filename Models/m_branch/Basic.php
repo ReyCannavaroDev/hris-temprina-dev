@@ -24,7 +24,7 @@ class m_branch extends Model
     public $rules       = [];
     public $joins       = ["m_comp.id=m_branch.m_comp_id","m_subcomp.id=m_branch.m_subcomp_id","m_general.id=m_branch.province_id","m_general.id=m_branch.city_id","m_general.id=m_branch.district_id","default_users.id=m_branch.creator_id","default_users.id=m_branch.last_editor_id"];
     public $details     = [];
-    public $heirs       = ["t_request_pelatihan","t_work_log","m_respo_copy1","t_mutasi","t_mutasi","generate_approval","m_assessment_kary","m_divisi","m_divisi_lama","m_approval_det","m_kary_det_jabatan","m_kary","m_respo","m_spd","m_tunjangan_fungsional","presensi_lokasi","m_standart_gaji","t_req_recruitment"];
+    public $heirs       = ["t_request_pelatihan","m_approval","m_competency","t_work_log","m_respo_copy1","t_mutasi","t_mutasi","generate_approval","m_divisi","m_divisi_lama","m_approval_det","m_assessment_kary","m_kary_det_jabatan","m_kary","m_respo","m_spd","m_tunjangan_fungsional","m_standart_gaji","presensi_lokasi","t_req_recruitment","t_survey_penilai_360"];
     public $detailsChild= [];
     public $detailsHeirs= [];
     public $unique      = [];

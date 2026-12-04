@@ -42,7 +42,8 @@ class presensiLokasiTest extends TestCase
 		    "last_editor_id" => "bigint:optional",
 		    "created_at" => "datetime:optional:autocreate",
 		    "updated_at" => "datetime:optional:autocreate",
-		    "branch_id" => "bigint:optional"
+		    "branch_id" => "bigint:optional",
+		    "ip_address" => "text:optional"
 		];
 
         $this->call('POST', '/operation/presensi_lokasi', $payload);

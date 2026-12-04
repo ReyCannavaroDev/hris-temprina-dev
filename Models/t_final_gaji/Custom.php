@@ -111,7 +111,7 @@ class t_final_gaji extends \App\Models\BasicModels\t_final_gaji
         ];
     }
 
-    public function deleteBefore($model, $id = null)
+    public function deleteBefore($model, $arrayData, $metaData, $id = null)
     {
         $existing = \DB::table('t_final_gaji')->where('id', $id)->first();
         if ($existing && in_array(strtoupper(trim($existing->status ?? '')), ['IN_APPROVAL', 'IN APPROVAL', 'POSTED'])) {

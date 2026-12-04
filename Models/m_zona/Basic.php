@@ -24,7 +24,7 @@ class m_zona extends Model
     public $rules       = [];
     public $joins       = ["m_comp.id=m_zona.m_comp_id","m_dir.id=m_zona.m_dir_id","default_users.id=m_zona.creator_id","default_users.id=m_zona.last_editor_id"];
     public $details     = ["m_zona_det"];
-    public $heirs       = ["m_tunj_kemahalan","m_grade","m_kary","m_spd","m_standart_gaji","t_spd","t_spd"];
+    public $heirs       = ["m_tunj_kemahalan","m_kary","m_spd","m_standart_gaji","t_spd","t_spd","m_grade"];
     public $detailsChild= [];
     public $detailsHeirs= [];
     public $unique      = [];

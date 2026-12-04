@@ -2,7 +2,7 @@ import { useRouter } from 'vue-router'
 import { ref, reactive, computed, inject, onMounted, onBeforeMount, onBeforeUnmount } from 'vue'
 
 // Dashboard baru (dashboard lama disimpan di dashboard_lama.js).
-// Data dari GET operation/m_kary/dashboard_hc; hak lihat (HC/HOLDING vs pribadi) dan lingkup cabang ditentukan server dari respo aktif user.
+// Data dari GET operation/dashboard/dashboard_hc; hak lihat (HC/HOLDING vs pribadi) dan lingkup cabang ditentukan server dari respo aktif user.
 const router = useRouter()
 const store = inject('store')
 
@@ -158,6 +158,7 @@ const css = `
 .sg-grp .names { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; font-size: 12px; color: #334155; line-height: 1.5; }
 .sg-lv-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef2f7; }
 .sg-lv-row:last-child { border-bottom: 0; }
+.sg-dua { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 600; white-space: nowrap; }
 .sg-lv-name { font-weight: 700; color: var(--c); }
 .sg-lv-name span { display: block; font-weight: 400; color: #66728c; font-size: 12px; }
 .sg-lv-items { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -260,7 +261,7 @@ async function muat() {
   loading.value = true
   errorMsg.value = ''
   try {
-    const res = await fetch(`${store.server.url_backend}/operation/m_kary/dashboard_hc?tanggal=${tanggal.value}`, {
+    const res = await fetch(`${store.server.url_backend}/operation/dashboard/dashboard_hc?tanggal=${tanggal.value}`, {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `${store.user.token_type} ${store.user.token}`
@@ -279,18 +280,23 @@ async function muat() {
 }
 
 // ---------- struktur organisasi per cabang
-// Puncak = Direktur dan GM/Wadir (level 5 ke atas), plus Manager/Asmen yang tidak punya divisi.
+// Nama level mengikuti master Level Jabatan (m_level_posisi), dikirim backend; nama di LEVEL hanya cadangan.
+// Puncak = Direktur, GM/Wadir, dan OM/Direktur Anak Usaha (level 5 ke atas), plus Manager/Asmen yang tidak punya divisi.
 // Manager/Asmen yang punya divisi tampil paling atas di kolom divisinya, supaya lurus dengan bawahannya.
 const diPuncak = (k) => k.lvl >= 5 || (k.lvl === 4 && !k.divisi)
 const LEVEL = {
-  6: ['Direktur', '#7c3aed'], 5: ['GM / Wadir', '#1d4ed8'], 4: ['Manager / Asmen', '#0891b2'],
-  3: ['Kadiv / Wakadiv', '#059669'], 2: ['Karu / Wakaru', '#d97706'], 1: ['Staff', '#64748b']
+  7: ['Direktur Holding', '#7c3aed'], 6: ['GM / Wadir Holding', '#1d4ed8'], 5: ['OM / Direktur Anak Usaha', '#be123c'],
+  4: ['Asmen / Manager', '#0891b2'], 3: ['Kadiv / Wakadiv', '#059669'], 2: ['Karu / Wakaru', '#d97706'], 1: ['Staff', '#64748b']
 }
-const legendLevel = [6, 5, 4, 3, 2, 1].map((l) => ({ l, nama: LEVEL[l][0], warna: LEVEL[l][1] }))
-const struktur = reactive({ cabang: [], m_branch_id: null, kary: [], divisi: [], loading: false, error: '', mode: 'bagan', buka: {} })
+const struktur = reactive({ cabang: [], m_branch_id: null, kary: [], divisi: [], level: [], loading: false, error: '', mode: 'bagan', buka: {} })
+const namaMaster = computed(() => new Map(struktur.level.map((x) => [Number(x.lvl), rapiLevel(x.nama)])))
+const legendLevel = computed(() => (namaMaster.value.size ? [...namaMaster.value.keys()] : Object.keys(LEVEL).map(Number))
+  .sort((a, b) => b - a).map((l) => ({ l, nama: namaLevel(l), warna: warnaLevel(l) })))
 
+// 'Kadiv/wakadiv' -> 'Kadiv / Wakadiv'
+function rapiLevel(s) { return String(s || '').split('/').map((x) => x.trim()).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(' / ') }
 function warnaLevel(l) { return (LEVEL[l] || ['', '#94a3b8'])[1] }
-function namaLevel(l) { return (LEVEL[l] || ['Belum ada level'])[0] }
+function namaLevel(l) { return l ? (namaMaster.value.get(Number(l)) || (LEVEL[l] || ['Level ' + l])[0]) : 'Belum ada level' }
 // Dalam satu level, jabatan utama didahulukan dari wakil/asisten (Manager lalu Asmen, Kadiv lalu Wakadiv, GM lalu Vice GM)
 const POLA_WAKIL = /\b(assistant|asisten|asst|asmen|wakil|vice|wa(kadiv|karu|dir|kasie|kabag))/i
 function urutWakil(jabatan) { return POLA_WAKIL.test(jabatan || '') ? 1 : 0 }
@@ -298,6 +304,9 @@ function urutWakil(jabatan) { return POLA_WAKIL.test(jabatan || '') ? 1 : 0 }
 const WARNA_SUB = ['#2563eb', '#0d9488', '#9333ea', '#c2410c', '#be185d', '#4d7c0f']
 function warnaSub(i) { return WARNA_SUB[i % WARNA_SUB.length] }
 function namaRapi(s) { return String(s || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) }
+// nama di bagan; karyawan OS diberi tanda bintang
+function namaBagan(o) { return namaRapi(o.nama) + (o.os ? ' *' : '') }
+function jumlahOs(list) { return list.filter((o) => o.os).length }
 
 // kelompokkan orang dengan jabatan sama; Karu ke atas yang hanya 1-2 orang tetap tampil per orang
 function kelompokJabatan(list) {
@@ -385,24 +394,27 @@ const sInfo = computed(() => {
   const k = struktur.kary
   const tanpaJabatan = k.filter((x) => !x.jabatan).length
   return {
+    os: jumlahOs(k.filter((x) => !x.kedua)),
+    karyawan: k.filter((x) => !x.kedua).length, // jabatan tambahan tidak menambah jumlah karyawan cabang
     divisi: new Set(k.filter((x) => x.divisi && !diPuncak(x)).map((x) => x.divisi)).size,
     pimpinan: k.filter((x) => x.lvl >= 4).length,
     kadivKaru: k.filter((x) => x.lvl === 2 || x.lvl === 3).length,
     tanpaJabatan,
     tanpaLevel: k.filter((x) => !x.lvl).length - tanpaJabatan,
-    tanpaDivisi: k.filter((x) => !x.divisi && (x.lvl || 0) < 4).length
+    tanpaDivisi: k.filter((x) => !x.kedua && !x.divisi && (x.lvl || 0) < 4).length
   }
 })
 const sNamaCabang = computed(() => (struktur.cabang.find((c) => Number(c.id) === Number(struktur.m_branch_id)) || {}).name || '-')
 
-function toggleGrup(key) { struktur.buka[key] = !struktur.buka[key] }
+// grup jabatan terbuka sejak awal; klik untuk menutup (false) / membuka lagi
+function toggleGrup(key) { struktur.buka[key] = struktur.buka[key] === false }
 
 async function muatStruktur(id) {
   struktur.loading = true
   struktur.error = ''
   try {
     const q = id ? `?m_branch_id=${id}` : ''
-    const res = await fetch(`${store.server.url_backend}/operation/m_kary/struktur_cabang${q}`, {
+    const res = await fetch(`${store.server.url_backend}/operation/dashboard/struktur_cabang${q}`, {
       headers: { 'Content-Type': 'application/json', Authorization: `${store.user.token_type} ${store.user.token}` }
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -411,6 +423,7 @@ async function muatStruktur(id) {
     struktur.m_branch_id = json.m_branch_id
     struktur.kary = json.kary || []
     struktur.divisi = json.divisi || []
+    struktur.level = json.level || []
     struktur.buka = {}
   } catch (err) {
     struktur.error = 'Gagal memuat struktur organisasi.'

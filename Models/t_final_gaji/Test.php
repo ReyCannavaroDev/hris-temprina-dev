@@ -43,6 +43,9 @@ class tFinalGajiTest extends TestCase
 		    "last_editor_id" => "bigint:optional",
 		    "created_at" => "datetime:optional:autocreate",
 		    "updated_at" => "datetime:optional:autocreate",
+		    "is_os" => "boolean:optional",
+		    "m_company_outsourcing_id" => "bigint:optional",
+		    "m_branch_id" => "bigint:optional",
 		    "t_final_gaji_det" => [
 		        [
 		            "id" => "bigint:optional:autocreate",

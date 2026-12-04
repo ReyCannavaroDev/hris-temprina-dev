@@ -45,6 +45,7 @@ class mApprovalTest extends TestCase
 		    "code" => "string:optional",
 		    "note" => "string:optional",
 		    "identifier" => "string:optional",
+		    "m_branch_id" => "bigint:optional",
 		    "m_approval_det" => [
 		        [
 		            "id" => "bigint:optional:autocreate",

@@ -123,7 +123,7 @@ class m_standart_gaji_harian extends \App\Models\BasicModels\m_standart_gaji_har
         ];
     }
 
-    public function deleteBefore($model, $id = null)
+    public function deleteBefore($model, $arrayData, $metaData, $id = null)
     {
         // Guard penguncian data: Data POSTED atau IN_APPROVAL tidak boleh dihapus
         if ($model && in_array(strtoupper(trim($model->status ?? '')), ['POSTED', 'IN_APPROVAL', 'IN APPROVAL'])) {

@@ -38,7 +38,7 @@ class tJadwalKerjaDNTest extends TestCase
 		    "m_divisi_id" => "bigint:optional",
 		    "m_kary_id" => "bigint:required",
 		    "start_date" => "date:optional",
-		    "desc" => "string:191:required",
+		    "desc" => "string:191:optional",
 		    "status" => "string:191:required",
 		    "creator_id" => "bigint:optional",
 		    "last_editor_id" => "bigint:optional",

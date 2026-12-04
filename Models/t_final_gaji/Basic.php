@@ -17,10 +17,10 @@ class t_final_gaji extends Model
     "created_at"=> "datetime:d\/m\/Y H:i",
     "updated_at"=> "datetime:d\/m\/Y H:i"
 	];
-    protected $fillable = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id"];
+    protected $fillable = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","is_os","m_company_outsourcing_id","m_branch_id"];
 
-    public $columns     = ["id","nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","created_at","updated_at"];
-    public $columnsFull = ["id:bigint","nomor:string:50","m_comp_id:bigint","periode_awal:date","periode_akhir:date","total_pengeluaran_gaji:decimal","desc:text","status:string:50","creator_id:bigint","last_editor_id:bigint","created_at:datetime","updated_at:datetime"];
+    public $columns     = ["id","nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","created_at","updated_at","is_os","m_company_outsourcing_id","m_branch_id"];
+    public $columnsFull = ["id:bigint","nomor:string:50","m_comp_id:bigint","periode_awal:date","periode_akhir:date","total_pengeluaran_gaji:decimal","desc:text","status:string:50","creator_id:bigint","last_editor_id:bigint","created_at:datetime","updated_at:datetime","is_os:boolean","m_company_outsourcing_id:bigint","m_branch_id:bigint"];
     public $rules       = [];
     public $joins       = ["m_comp.id=t_final_gaji.m_comp_id","default_users.id=t_final_gaji.creator_id","default_users.id=t_final_gaji.last_editor_id"];
     public $details     = ["t_final_gaji_det","t_potongan_det_bayar"];
@@ -29,9 +29,9 @@ class t_final_gaji extends Model
     public $detailsHeirs= [];
     public $unique      = [];
     public $required    = ["periode_awal","periode_akhir","total_pengeluaran_gaji","desc"];
-    public $createable  = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id"];
-    public $updateable  = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id"];
-    public $searchable  = ["id","nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","created_at","updated_at"];
+    public $createable  = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","is_os","m_company_outsourcing_id","m_branch_id"];
+    public $updateable  = ["nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","is_os","m_company_outsourcing_id","m_branch_id"];
+    public $searchable  = ["id","nomor","m_comp_id","periode_awal","periode_akhir","total_pengeluaran_gaji","desc","status","creator_id","last_editor_id","created_at","updated_at","is_os","m_company_outsourcing_id","m_branch_id"];
     public $deleteable  = true;
     public $cascade     = true;
     public $deleteOnUse = false;

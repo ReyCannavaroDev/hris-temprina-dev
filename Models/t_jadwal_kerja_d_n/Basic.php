@@ -25,7 +25,7 @@ class t_jadwal_kerja_d_n extends Model
     public $detailsChild= [];
     public $detailsHeirs= [];
     public $unique      = [];
-    public $required    = ["m_kary_id","desc","status"];
+    public $required    = ["m_kary_id","status"];
     public $createable  = ["t_jadwal_kerja_n_id","m_subcomp_id","m_branch_id","m_divisi_id","m_kary_id","start_date","desc","status","creator_id","last_editor_id","created_at","updated_at"];
     public $updateable  = ["t_jadwal_kerja_n_id","m_subcomp_id","m_branch_id","m_divisi_id","m_kary_id","start_date","desc","status","creator_id","last_editor_id","created_at","updated_at"];
     public $searchable  = ["t_jadwal_kerja_n_id","m_subcomp_id","m_branch_id","m_divisi_id","m_kary_id","start_date","desc","status","creator_id","last_editor_id","created_at","updated_at"];

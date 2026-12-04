@@ -46,7 +46,9 @@ class mStandartGajiHarianTest extends TestCase
 		    "last_editor_id" => "bigint:optional",
 		    "created_at" => "datetime:optional:autocreate",
 		    "updated_at" => "datetime:optional:autocreate",
-		    "total_jam_kerja" => "decimal:optional"
+		    "total_jam_kerja" => "decimal:optional",
+		    "status" => "string:50:optional",
+		    "m_branch_id" => "bigint:optional"
 		];
 
         $this->call('POST', '/operation/m_standart_gaji_harian', $payload);

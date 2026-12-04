@@ -24,10 +24,10 @@
       where: !isUserHC && data.divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${data.divisi_id}` : `this.is_active='true'`,
       simplest: true,
       join: true,
-      scopes: isUserHC ? 'landing,nonos,respo' : 'nonos,respo',
+      scopes: 'nonos,respo',
       searchfield: 'this.nama_lengkap,m_posisi.name,m_branch.name'
     }
-  }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="SO" :check="true" @add="multiCreate" :columns="[
+  }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="Pilih Karyawan" :check="true" @add="multiCreate" :columns="[
     { headerName: 'No', valueGetter:(p)=>p.node.rowIndex + 1, width: 60, cellClass: ['justify-start', 'bg-gray-50'], searchable:true },
     { flex: 1, field: 'kode', headerName: 'Kode', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
     { flex: 1, field: 'nama_lengkap', headerName: 'Nama', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },

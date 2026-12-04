@@ -24,7 +24,7 @@ class m_subcomp extends Model
     public $rules       = [];
     public $joins       = ["m_comp.id=m_subcomp.m_comp_id","m_general.id=m_subcomp.province_id","m_general.id=m_subcomp.city_id","m_general.id=m_subcomp.district_id","default_users.id=m_subcomp.creator_id","default_users.id=m_subcomp.last_editor_id","m_company.id=m_subcomp.m_company_id"];
     public $details     = [];
-    public $heirs       = ["t_request_pelatihan","generate_approval_log","m_respo_copy1","t_mutasi","t_mutasi","generate_approval","m_assessment_kary","m_approval_det","m_branch","m_kary_det_jabatan","m_kary","m_respo","m_spd","t_jadwal_kerja","t_req_recruitment"];
+    public $heirs       = ["t_request_pelatihan","generate_approval_log","m_respo_copy1","t_mutasi","t_mutasi","generate_approval","m_approval_det","m_branch","m_assessment_kary","m_kary_det_jabatan","m_kary","m_respo","m_spd","t_jadwal_kerja","t_req_recruitment","t_survey_penilai_360"];
     public $detailsChild= [];
     public $detailsHeirs= [];
     public $unique      = [];

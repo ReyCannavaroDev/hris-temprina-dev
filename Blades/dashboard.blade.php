@@ -221,7 +221,7 @@
   <div class="hd-section">Struktur organisasi</div>
   <div class="hd-card">
     <div class="sg-head">
-      <div class="sg-title">{{ sNamaCabang }} <span>{{ angka(struktur.kary.length) }} karyawan aktif</span></div>
+      <div class="sg-title">{{ sNamaCabang }} <span>{{ angka(sInfo.karyawan) }} karyawan aktif</span></div>
       <div class="sg-tools">
         <select v-if="struktur.cabang.length > 1" :value="struktur.m_branch_id" @change="muatStruktur($event.target.value)">
           <option v-for="c in struktur.cabang" :key="c.id" :value="c.id">{{ c.name }} ({{ c.n }})</option>
@@ -244,7 +244,7 @@
         <span v-if="sInfo.tanpaJabatan" class="sg-chip warn">{{ sInfo.tanpaJabatan }} belum ada jabatan</span>
         <span v-if="sInfo.tanpaLevel > 0" class="sg-chip warn">{{ sInfo.tanpaLevel }} jabatan belum ada level</span>
         <span v-if="sInfo.tanpaDivisi" class="sg-chip warn">{{ sInfo.tanpaDivisi }} belum ada divisi</span>
-        <span class="sg-legend"><span v-for="g in legendLevel" :key="g.l"><i :style="{ background: g.warna }"></i>{{ g.nama }}</span></span>
+        <span class="sg-legend"><span v-for="g in legendLevel" :key="g.l"><i :style="{ background: g.warna }"></i>{{ g.nama }}</span><span v-if="sInfo.os"><b>*</b> Karyawan OS ({{ sInfo.os }})</span></span>
       </div>
 
       <!-- Bagan: pimpinan di atas, lalu satu kolom per divisi -->
@@ -253,7 +253,7 @@
           <div v-for="(k, i) in row.orang" :key="i" class="sg-node" :style="{ '--c': warnaLevel(k.lvl) }">
             <div class="lv">{{ namaLevel(k.lvl) }}</div>
             <div class="j">{{ k.jabatan }}</div>
-            <div class="n">{{ namaRapi(k.nama) }}</div>
+            <div class="n">{{ namaBagan(k) }}<span v-if="k.kedua" class="sg-dua">Tambahan</span></div>
           </div>
         </div>
         <div class="sg-lanes">
@@ -270,14 +270,14 @@
                     <div v-if="g.tunggal" class="sg-node" :style="{ '--c': warnaLevel(g.lvl) }">
                       <div class="lv">{{ namaLevel(g.lvl) }}</div>
                       <div class="j">{{ g.jabatan }}</div>
-                      <div class="n">{{ namaRapi(g.orang[0].nama) }}</div>
+                      <div class="n">{{ namaBagan(g.orang[0]) }}<span v-if="g.orang[0].kedua" class="sg-dua">Tambahan</span></div>
                     </div>
                     <div v-else class="sg-node sg-grp" :style="{ '--c': warnaLevel(g.lvl) }" @click="toggleGrup(bg.key + g.key)">
-                      <span class="cnt">{{ g.orang.length }} org</span>
+                      <span class="cnt">{{ g.orang.length }} org{{ jumlahOs(g.orang) ? ' · ' + jumlahOs(g.orang) + ' *' : '' }}</span>
                       <div class="lv">{{ namaLevel(g.lvl) }}</div>
                       <div class="j">{{ g.jabatan }}</div>
-                      <div v-if="struktur.buka[bg.key + g.key]" class="names">
-                        <div v-for="(o, i) in g.orang" :key="i">{{ namaRapi(o.nama) }}</div>
+                      <div v-if="struktur.buka[bg.key + g.key] !== false" class="names">
+                        <div v-for="(o, i) in g.orang" :key="i">{{ namaBagan(o) }}<span v-if="o.kedua" class="sg-dua">Tambahan</span></div>
                       </div>
                     </div>
                   </template>
@@ -296,8 +296,8 @@
           <div class="sg-lv-items">
             <span v-for="g in row.grup" :key="g.key" class="sg-pill">
               <b>{{ g.jabatan }}</b>
-              <small v-if="g.tunggal">{{ namaRapi(g.orang[0].nama) }}{{ g.orang[0].divisi ? ' · ' + g.orang[0].divisi : '' }}</small>
-              <small v-else>{{ g.orang.length }} orang</small>
+              <small v-if="g.tunggal">{{ namaBagan(g.orang[0]) }}{{ g.orang[0].divisi ? ' · ' + g.orang[0].divisi : '' }}<span v-if="g.orang[0].kedua" class="sg-dua">Tambahan</span></small>
+              <small v-else>{{ g.orang.length }} orang{{ jumlahOs(g.orang) ? ' · ' + jumlahOs(g.orang) + ' *' : '' }}</small>
             </span>
           </div>
         </div>

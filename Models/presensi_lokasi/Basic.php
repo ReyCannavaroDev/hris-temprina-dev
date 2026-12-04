@@ -17,10 +17,10 @@ class presensi_lokasi extends Model
     "created_at"=> "datetime:d\/m\/Y H:i",
     "updated_at"=> "datetime:d\/m\/Y H:i"
 	];
-    protected $fillable = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id"];
+    protected $fillable = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id","ip_address"];
 
-    public $columns     = ["id","comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","created_at","updated_at","branch_id"];
-    public $columnsFull = ["id:bigint","comp_id:bigint","default_user_id:bigint","nama:string:191","lat:float","long:float","is_active:boolean","creator_id:bigint","last_editor_id:bigint","created_at:datetime","updated_at:datetime","branch_id:bigint"];
+    public $columns     = ["id","comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","created_at","updated_at","branch_id","ip_address"];
+    public $columnsFull = ["id:bigint","comp_id:bigint","default_user_id:bigint","nama:string:191","lat:float","long:float","is_active:boolean","creator_id:bigint","last_editor_id:bigint","created_at:datetime","updated_at:datetime","branch_id:bigint","ip_address:text"];
     public $rules       = [];
     public $joins       = ["m_comp.id=presensi_lokasi.comp_id","default_users.id=presensi_lokasi.default_user_id","default_users.id=presensi_lokasi.creator_id","default_users.id=presensi_lokasi.last_editor_id","m_branch.id=presensi_lokasi.branch_id"];
     public $details     = [];
@@ -29,9 +29,9 @@ class presensi_lokasi extends Model
     public $detailsHeirs= [];
     public $unique      = [];
     public $required    = ["nama","lat","long","is_active"];
-    public $createable  = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id"];
-    public $updateable  = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id"];
-    public $searchable  = ["id","comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","created_at","updated_at","branch_id"];
+    public $createable  = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id","ip_address"];
+    public $updateable  = ["comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","branch_id","ip_address"];
+    public $searchable  = ["id","comp_id","default_user_id","nama","lat","long","is_active","creator_id","last_editor_id","created_at","updated_at","branch_id","ip_address"];
     public $deleteable  = true;
     public $cascade     = true;
     public $deleteOnUse = false;
