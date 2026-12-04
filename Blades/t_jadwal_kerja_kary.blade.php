@@ -1,44 +1,78 @@
 <!-- LANDING -->
 @if(!$req->has('id'))
 <div class="bg-white p-1 rounded-md border-t-10 border-gray-500">
-  <div class="flex justify-between items-center px-2.5 py-1">
-    <div class="flex items-center gap-x-4">
-      <p>Filter Status :</p>
-      <div class="flex gap-x-2">
-        <button @click="filterShowData(true,1)" :class="activeBtn === 1?'bg-green-600 text-white hover:bg-green-400':'border border-green-600 text-green-600 bg-white  hover:bg-green-600 hover:text-white'" class="duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2">Active</button>
+  <div class="flex flex-wrap justify-between items-center gap-2 px-2.5 py-2">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p class="text-sm font-medium text-gray-700">Filter Status :</p>
+      <div class="flex items-center gap-x-2">
+        <button type="button" @click="filterShowData(true,1)" :aria-pressed="activeBtn === 1 ? 'true' : 'false'" :class="activeBtn === 1?'bg-green-600 text-white hover:bg-green-500 border border-green-600':'border border-green-600 text-green-700 bg-white hover:bg-green-600 hover:text-white'" class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-1">Active</button>
         <div class="flex my-auto h-4 w-0.5 bg-[#6E91D1]"></div>
-        <button @click="filterShowData(false,2)" :class="activeBtn === 2?'bg-red-600 text-white hover:bg-red-400':'border border-red-600 text-red-600 bg-white  hover:bg-red-600 hover:text-white'" class="duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2">Non Active</button>
+        <button type="button" @click="filterShowData(false,2)" :aria-pressed="activeBtn === 2 ? 'true' : 'false'" :class="activeBtn === 2?'bg-red-600 text-white hover:bg-red-500 border border-red-600':'border border-red-600 text-red-700 bg-white hover:bg-red-600 hover:text-white'" class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-1">Non Active</button>
       </div>
     </div>
 
-    <ButtonMultiSelect title="Tambah Akses" ref="infoOutstanding" :api="{
-    url: `${store.server.url_backend}/operation/m_kary`,
-    headers: {
-      'Content-Type': 'Application/json',
-      Authorization: `${store.user.token_type} ${store.user.token}`
-    },
-    params: {
-      m_subcomp_id : data.subcomp_id || null,
-      m_branch_id : data.branch_id || null,
-      m_divisi_id : !isUserHC ? (data.divisi_id || 0) : null,
-      where: !isUserHC && data.divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${data.divisi_id}` : `this.is_active='true'`,
-      simplest: true,
-      join: true,
-      scopes: 'nonos,respo',
-      searchfield: 'this.nama_lengkap,m_posisi.name,m_branch.name'
-    }
-  }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="Pilih Karyawan" :check="true" @add="multiCreate" :columns="[
-    { headerName: 'No', valueGetter:(p)=>p.node.rowIndex + 1, width: 60, cellClass: ['justify-start', 'bg-gray-50'], searchable:true },
-    { flex: 1, field: 'kode', headerName: 'Kode', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
-    { flex: 1, field: 'nama_lengkap', headerName: 'Nama', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
-    { flex: 1, field: 'm_branch.name', headerName: 'Cabang', cellClass: ['border-r', '!border-gray-200', 'justify-end'], searchable:true },
-    { flex: 1, field: 'm_posisi.name', headerName: 'Posisi', cellClass: ['border-r', '!border-gray-200', 'justify-end'], searchable:true }
-  ]">
-      <div
-        class="flex justify-center w-full h-full items-center px-2 py-1.5 text-xs rounded text-white bg-blue-500 hover:bg-blue-700 hover:bg-blue-600 transition-all duration-200">
-        <icon fa="plus" size="sm mr-0.5" /> Create New
-      </div>
-    </ButtonMultiSelect>
+    <div class="flex flex-wrap items-center gap-2">
+      <ButtonMultiSelect title="Karyawan Belum Ada Jadwal" :api="{
+        url: `${store.server.url_backend}/operation/m_kary`,
+        headers: {
+          'Content-Type': 'Application/json',
+          Authorization: `${store.user.token_type} ${store.user.token}`
+        },
+        params: {
+          m_subcomp_id : data.subcomp_id || null,
+          m_branch_id : data.branch_id || null,
+          m_divisi_id : !isUserHC ? (data.divisi_id || 0) : null,
+          where: !isUserHC && data.divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${data.divisi_id}` : `this.is_active='true'`,
+          simplest: true,
+          join: true,
+          transform: true,
+          scopes: 'nonos,respo,tanpa_jadwal',
+          searchfield: 'this.nama_lengkap,m_posisi.name,m_branch.name'
+        }
+      }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="Pilih Karyawan Belum Ada Jadwal" :check="true" @add="multiCreate" :columns="[
+        { headerName: 'No', valueGetter:(p)=>p.node.rowIndex + 1, width: 60, cellClass: ['justify-start', 'bg-gray-50'], searchable:true },
+        { flex: 1, field: 'kode', headerName: 'Kode', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
+        { flex: 1, field: 'nama_lengkap', headerName: 'Nama', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
+        { flex: 1, field: 'm_branch.name', headerName: 'Cabang', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
+        { flex: 1, field: 'm_posisi.name', headerName: 'Posisi', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true }
+      ]">
+        <div
+          class="flex justify-center items-center px-2.5 py-1.5 text-xs font-medium rounded border border-amber-700 text-amber-800 bg-white hover:bg-amber-700 hover:text-white transition-colors duration-200 cursor-pointer">
+          <icon fa="calendar" size="sm mr-1" /> Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold">({{ tanpaJadwalCount }})</span>
+        </div>
+      </ButtonMultiSelect>
+
+      <ButtonMultiSelect title="Tambah Akses" ref="infoOutstanding" :api="{
+        url: `${store.server.url_backend}/operation/m_kary`,
+        headers: {
+          'Content-Type': 'Application/json',
+          Authorization: `${store.user.token_type} ${store.user.token}`
+        },
+        params: {
+          m_subcomp_id : data.subcomp_id || null,
+          m_branch_id : data.branch_id || null,
+          m_divisi_id : !isUserHC ? (data.divisi_id || 0) : null,
+          where: !isUserHC && data.divisi_id ? `this.is_active='true' AND this.m_divisi_id = ${data.divisi_id}` : `this.is_active='true'`,
+          simplest: true,
+          join: true,
+          transform: true,
+          scopes: 'nonos,respo',
+          searchfield: 'this.nama_lengkap,m_posisi.name,m_branch.name'
+        }
+      }" :bind="{ readonly: false, searchable: true }" valueField="id" placeholder="Pilih Karyawan" :check="true" @add="multiCreate" :columns="[
+        { headerName: 'No', valueGetter:(p)=>p.node.rowIndex + 1, width: 60, cellClass: ['justify-start', 'bg-gray-50'], searchable:true },
+        { flex: 1, field: 'kode', headerName: 'Kode', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
+        { flex: 1, field: 'nama_lengkap', headerName: 'Nama', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:true },
+        { flex: 1, field: 'm_branch.name', headerName: 'Cabang', cellClass: ['border-r', '!border-gray-200', 'justify-end'], searchable:true },
+        { flex: 1, field: 'm_posisi.name', headerName: 'Posisi', cellClass: ['border-r', '!border-gray-200', 'justify-end'], searchable:true },
+        { flex: 1, field: 'jadwal_kerja_label', headerName: 'Jadwal Saat Ini', cellClass: ['border-r', '!border-gray-200', 'justify-start'], searchable:false, valueFormatter: (p) => p.value || 'Belum Diisi' }
+      ]">
+        <div
+          class="flex justify-center w-full h-full items-center px-2.5 py-1.5 text-xs font-medium rounded text-white bg-blue-600 hover:bg-blue-700 transition-colors duration-200 cursor-pointer">
+          <icon fa="plus" size="sm mr-0.5" /> Create New
+        </div>
+      </ButtonMultiSelect>
+    </div>
   </div>
 
   <hr>

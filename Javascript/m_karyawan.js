@@ -30,6 +30,36 @@ const tsId = `ts=` + (Date.parse(new Date()))
 const changedValues = []
 const thisYear = new Date().getFullYear()
 const endpointApi = '/m_kary'
+const jadwalStatus = ref({ has_jadwal: false, label: null, nomor: null, start_date: null })
+const loadingJadwalStatus = ref(false)
+const jadwalStatusError = ref('')
+
+const loadJadwalStatus = async (targetKaryId) => {
+  if (!targetKaryId) return
+  loadingJadwalStatus.value = true
+  jadwalStatusError.value = ''
+  try {
+    const res = await fetch(`${store.server.url_backend}/operation${endpointApi}/jadwal_status?m_kary_id=${targetKaryId}`, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      }
+    })
+    if (!res.ok) throw new Error('Gagal memeriksa status jadwal kerja karyawan.')
+    const json = await res.json()
+    const payload = json?.data || json || {}
+    jadwalStatus.value = {
+      has_jadwal: Boolean(payload.has_jadwal),
+      label: payload.label || null,
+      nomor: payload.nomor || null,
+      start_date: payload.start_date || null,
+    }
+  } catch (err) {
+    jadwalStatusError.value = 'Gagal memeriksa status jadwal kerja karyawan.'
+  } finally {
+    loadingJadwalStatus.value = false
+  }
+}
 let initialValues = {}
 let tempKTP = ''
 let tempBPJS = ''
@@ -320,6 +350,7 @@ onBeforeMount(async () => {
         if (initialValues.m_divisi_id || initialValues.m_posisi_id || initialValues.m_branch_id) {
           fetchAtasanByDivisi(initialValues.m_divisi_id, initialValues.id, initialValues.m_posisi_id)
         }
+        loadJadwalStatus(initialValues.id || editedId)
 
       } catch (err) {
         isBadForm.value = true
@@ -1988,7 +2019,16 @@ async function onSave() {
 
 const activeBtn = ref()
 const statusFilter = ref(null)
+const tanpaJadwalOnly = ref(false)
+const tanpaJadwalCount = ref(null)
+const summaryJadwalError = ref(false)
 const page = ref(1)
+
+const escapeHtml = (str) => String(str ?? '')
+  .split('&').join('&amp;')
+  .split('<').join('&lt;')
+  .split('>').join('&gt;')
+  .split('"').join('&quot;')
 
 
 
@@ -2075,7 +2115,43 @@ onBeforeMount(async () => {
       console.error(err)
     }
   }
+  loadSummaryTanpaJadwal()
 })
+
+async function loadSummaryTanpaJadwal() {
+  summaryJadwalError.value = false
+  try {
+    const q = new URLSearchParams()
+    if (data.subcomp_id) q.set('m_subcomp_id', data.subcomp_id)
+    if (data.branch_id) q.set('m_branch_id', data.branch_id)
+    const res = await fetch(`${store.server.url_backend}/operation${endpointApi}/summary_tanpa_jadwal?${q.toString()}`, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      }
+    })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const json = await res.json()
+    tanpaJadwalCount.value = Number(json?.data?.count ?? json?.count ?? 0)
+  } catch (err) {
+    tanpaJadwalCount.value = null
+    summaryJadwalError.value = true
+  }
+}
+
+function toggleTanpaJadwal() {
+  tanpaJadwalOnly.value = !tanpaJadwalOnly.value
+  page.value = 1
+  apiTable.value?.reload()
+}
+
+function resetLandingFilter() {
+  activeBtn.value = null
+  statusFilter.value = null
+  tanpaJadwalOnly.value = false
+  page.value = 1
+  apiTable.value?.reload()
+}
 
 function filterShowData(params, noBtn) {
 
@@ -2198,7 +2274,7 @@ const landing = reactive({
       // 25 baris, sama dengan menu Master lain. Halaman pertama harus lebih tinggi dari area tabel; kalau muat semua, scrollbar tidak muncul dan data berikutnya tidak dimuat
       paginate: 25,
       // respo: filter sesuai cabang/SUB respo aktif (respo tanpa cabang, mis. HOLDING, tetap tampil semua)
-      scopes: 'nonos,respo',
+      scopes: tanpaJadwalOnly.value ? 'nonos,respo,tanpa_jadwal' : 'nonos,respo',
       m_subcomp_id: data.subcomp_id ?? null,
       m_branch_id: data.branch_id ?? null,
       kary_id: store.user.data.m_kary_id ?? 0,
@@ -2308,6 +2384,22 @@ const landing = reactive({
     }
   },
   {
+    field: 'jadwal_kerja_label',
+    headerName: 'Jadwal Kerja',
+    filter: false,
+    sortable: false,
+    flex: 1,
+    resizable: true,
+    cellClass: ['border-r', '!border-gray-200', 'justify-start'],
+    cellRenderer: (params) => {
+      const label = params.value || (params.data && params.data.jadwal_kerja_label);
+      if (label) {
+        return `<span class="text-xs font-medium text-gray-800">${escapeHtml(label)}</span>`;
+      }
+      return `<span class="rounded px-2 py-0.5 text-xs font-semibold inline-block" style="background-color:#fffbeb;color:#92400e;border:1px solid #fcd34d;">Belum Diisi</span>`;
+    }
+  },
+  {
     headerName: 'Status',
     field: 'is_active',
     filter: true,
@@ -2338,6 +2430,7 @@ onActivated(() => {
   if (apiTable.value) {
     if (route.query.reload) {
       apiTable.value.reload()
+      loadSummaryTanpaJadwal()
     }
   }
 })

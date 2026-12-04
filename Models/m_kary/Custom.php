@@ -671,12 +671,115 @@ class m_kary extends \App\Models\BasicModels\m_kary
             }
             $object['sisa_cuti_reguler'] = $object['cuti_sisa_reguler'] ?? ($row['cuti_sisa_reguler'] ?? 12);
         }
+        $jadwalStatus = $karyId ? $this->resolveJadwalKerjaStatus($karyId) : [
+            'has_jadwal' => false,
+            'label' => null,
+            'nomor' => null,
+            'start_date' => null,
+            'jadwal_d_id' => null,
+            'jadwal_n_id' => null,
+        ];
+        $object["has_jadwal_kerja"] = $jadwalStatus['has_jadwal'];
+        $object["jadwal_kerja_label"] = $jadwalStatus['label'];
+        $object["jadwal_kerja_nomor"] = $jadwalStatus['nomor'];
+        $object["jadwal_kerja_start_date"] = $jadwalStatus['start_date'];
+
         $object["nomor_ktp"] =
             \DB::table("m_kary_det_kartu")
                 ->where("m_kary_id", $row["id"] ?? 0)
                 ->value("ktp_no") ?? null;
 
         return array_merge($row, $object);
+    }
+
+    /**
+     * Ambil status jadwal kerja aktif karyawan dari t_jadwal_kerja_d_n (sumber menu t_jadwal_kerja_kary).
+     */
+    private function resolveJadwalKerjaStatus($karyId)
+    {
+        $empty = [
+            'has_jadwal' => false,
+            'label' => null,
+            'nomor' => null,
+            'start_date' => null,
+            'jadwal_d_id' => null,
+            'jadwal_n_id' => null,
+        ];
+
+        if (!$karyId) {
+            return $empty;
+        }
+
+        try {
+            $today = Carbon::now()->toDateString();
+            $jadwal = \DB::table('t_jadwal_kerja_d_n as d')
+                ->join('t_jadwal_kerja_n as n', 'n.id', '=', 'd.t_jadwal_kerja_n_id')
+                ->where('d.m_kary_id', $karyId)
+                ->whereRaw("UPPER(COALESCE(d.status, '')) IN ('AKTIF', 'ACTIVE')")
+                ->orderByRaw("CASE WHEN d.start_date IS NULL OR DATE(d.start_date) <= ? THEN 0 ELSE 1 END ASC", [$today])
+                ->orderByDesc('d.start_date')
+                ->orderByDesc('d.id')
+                ->select(
+                    'd.id as jadwal_d_id',
+                    'd.t_jadwal_kerja_n_id as jadwal_n_id',
+                    'd.start_date',
+                    'n.nomor',
+                    'n.keterangan'
+                )
+                ->first();
+
+            if (!$jadwal) {
+                return $empty;
+            }
+
+            $label = trim((string)($jadwal->keterangan ?: $jadwal->nomor ?: 'Terjadwal'));
+            return [
+                'has_jadwal' => true,
+                'label' => $label,
+                'nomor' => $jadwal->nomor ?? null,
+                'start_date' => $jadwal->start_date ?? null,
+                'jadwal_d_id' => $jadwal->jadwal_d_id ?? null,
+                'jadwal_n_id' => $jadwal->jadwal_n_id ?? null,
+            ];
+        } catch (\Throwable $e) {
+            return $empty;
+        }
+    }
+
+    /**
+     * Endpoint status jadwal kerja aktif untuk Form Karyawan.
+     */
+    public function custom_jadwal_status()
+    {
+        $kary_id = app()->request->m_kary_id;
+        if (!$kary_id) {
+            return $this->helper->customResponse("Data karyawan tidak ditemukan", 404);
+        }
+
+        return $this->helper->customResponse("OK", 200, $this->resolveJadwalKerjaStatus($kary_id));
+    }
+
+    /**
+     * Ringkasan jumlah karyawan reguler aktif yang belum terhubung ke jadwal kerja aktif di t_jadwal_kerja_d_n.
+     */
+    public function custom_summary_tanpa_jadwal()
+    {
+        try {
+            $m_divisi_id = request('m_divisi_id');
+            $count = self::query()
+                ->nonos()
+                ->respo()
+                ->tanpa_jadwal()
+                ->where('m_kary.is_active', true)
+                ->when(!empty($m_divisi_id) && is_numeric($m_divisi_id), function ($q) use ($m_divisi_id) {
+                    $q->where('m_kary.m_divisi_id', $m_divisi_id);
+                })
+                ->count();
+
+            return $this->helper->customResponse("OK", 200, ['count' => (int) $count]);
+        } catch (\Throwable $e) {
+            return $this->helper->customResponse("Gagal memuat ringkasan jadwal karyawan", 500);
+        }
     }
 
     public function custom_infoCuti()
@@ -3293,6 +3396,20 @@ class m_kary extends \App\Models\BasicModels\m_kary
                 'n.keterangan as t_jadwal_kerja_n.keterangan',
                 'n.id as t_jadwal_kerja_n.id'
             );
+    }
+
+    /**
+     * Filter karyawan yang belum memiliki jadwal kerja aktif di t_jadwal_kerja_d_n (t_jadwal_kerja_kary).
+     */
+    public function scopetanpa_jadwal($model)
+    {
+        return $model->whereNotExists(function ($sub) {
+            $sub->select(\DB::raw(1))
+                ->from('t_jadwal_kerja_d_n as jdn')
+                ->join('t_jadwal_kerja_n as jn', 'jn.id', '=', 'jdn.t_jadwal_kerja_n_id')
+                ->whereColumn('jdn.m_kary_id', 'm_kary.id')
+                ->whereRaw("UPPER(COALESCE(jdn.status, '')) IN ('AKTIF', 'ACTIVE')");
+        });
     }
 
     public function scopehigherlevelOLD($model)
