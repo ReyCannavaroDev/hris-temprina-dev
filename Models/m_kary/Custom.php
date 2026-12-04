@@ -80,39 +80,6 @@ class m_kary extends \App\Models\BasicModels\m_kary
         @$arrayData['kode'] = null;
 
         $authUser = auth()->user();
-        if (!$authUser) {
-            return response()->json(['message' => 'Unauthorized'], 401);
-        }
-
-        if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
-            $respoId = request('respo_id');
-            if (empty($respoId)) {
-                $respoId = \DB::table('default_users_respo')
-                    ->where('default_users_id', $authUser->id)
-                    ->where('is_active', true)
-                    ->value('m_respo_id');
-            }
-            $menuIds = \DB::table('m_menu')
-                ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
-                ->where('is_active', true)
-                ->pluck('id');
-            if ($menuIds->isNotEmpty()) {
-                $roleIds = $respoId
-                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
-                    : collect();
-                $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
-                    ->whereIn('m_menu_id', $menuIds)
-                    ->whereIn('m_role_id', $roleIds)
-                    ->where('can_create', true)
-                    ->exists();
-                if (!$canCreate) {
-                    return response()->json([
-                        'message' => 'Anda tidak memiliki hak akses untuk mengunggah data karyawan OS.',
-                    ], 403);
-                }
-            }
-        }
-
         $userOsId = $authUser->m_os_id ?? null;
         if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
             $userOsId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
@@ -287,39 +254,6 @@ class m_kary extends \App\Models\BasicModels\m_kary
         }
 
         $authUser = auth()->user();
-        if (!$authUser) {
-            return response()->json(['message' => 'Unauthorized'], 401);
-        }
-
-        if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
-            $respoId = request('respo_id');
-            if (empty($respoId)) {
-                $respoId = \DB::table('default_users_respo')
-                    ->where('default_users_id', $authUser->id)
-                    ->where('is_active', true)
-                    ->value('m_respo_id');
-            }
-            $menuIds = \DB::table('m_menu')
-                ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
-                ->where('is_active', true)
-                ->pluck('id');
-            if ($menuIds->isNotEmpty()) {
-                $roleIds = $respoId
-                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
-                    : collect();
-                $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
-                    ->whereIn('m_menu_id', $menuIds)
-                    ->whereIn('m_role_id', $roleIds)
-                    ->where('can_create', true)
-                    ->exists();
-                if (!$canCreate) {
-                    return response()->json([
-                        'message' => 'Anda tidak memiliki hak akses untuk mengunggah data karyawan OS.',
-                    ], 403);
-                }
-            }
-        }
-
         $userOsId = $authUser->m_os_id ?? null;
         if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
             $userOsId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
@@ -1012,20 +946,25 @@ class m_kary extends \App\Models\BasicModels\m_kary
         }
 
         if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
-            $respoId = request('respo_id');
-            if (empty($respoId)) {
-                $respoId = \DB::table('default_users_respo')
-                    ->where('default_users_id', $authUser->id)
-                    ->where('is_active', true)
-                    ->value('m_respo_id');
+            $ownedRespoIds = \DB::table('default_users_respo')
+                ->where('default_users_id', $authUser->id)
+                ->where('is_active', true)
+                ->pluck('m_respo_id');
+
+            $reqRespoId = request('respo_id');
+            if (!empty($reqRespoId) && is_numeric($reqRespoId) && $ownedRespoIds->contains((int) $reqRespoId)) {
+                $targetRespoIds = collect([(int) $reqRespoId]);
+            } else {
+                $targetRespoIds = $ownedRespoIds;
             }
+
             $menuIds = \DB::table('m_menu')
                 ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
                 ->where('is_active', true)
                 ->pluck('id');
             if ($menuIds->isNotEmpty()) {
-                $roleIds = $respoId
-                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
+                $roleIds = $targetRespoIds->isNotEmpty()
+                    ? \DB::table('m_respo_d')->whereIn('m_respo_id', $targetRespoIds)->pluck('m_role_id')
                     : collect();
                 $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
                     ->whereIn('m_menu_id', $menuIds)
