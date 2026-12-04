@@ -1416,6 +1416,9 @@ async function handleUploadOsExcel(event) {
 
     const formData = new FormData()
     formData.append('file', file)
+    if (data.respo_id && data.respo_id !== 'undefined' && data.respo_id !== 'null') {
+        formData.append('respo_id', data.respo_id)
+    }
     if (data.branch_id && data.branch_id !== 'undefined' && data.branch_id !== 'null') {
         formData.append('m_branch_id', data.branch_id)
     }

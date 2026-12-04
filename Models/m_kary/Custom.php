@@ -80,6 +80,39 @@ class m_kary extends \App\Models\BasicModels\m_kary
         @$arrayData['kode'] = null;
 
         $authUser = auth()->user();
+        if (!$authUser) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
+            $respoId = request('respo_id');
+            if (empty($respoId)) {
+                $respoId = \DB::table('default_users_respo')
+                    ->where('default_users_id', $authUser->id)
+                    ->where('is_active', true)
+                    ->value('m_respo_id');
+            }
+            $menuIds = \DB::table('m_menu')
+                ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
+                ->where('is_active', true)
+                ->pluck('id');
+            if ($menuIds->isNotEmpty()) {
+                $roleIds = $respoId
+                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
+                    : collect();
+                $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
+                    ->whereIn('m_menu_id', $menuIds)
+                    ->whereIn('m_role_id', $roleIds)
+                    ->where('can_create', true)
+                    ->exists();
+                if (!$canCreate) {
+                    return response()->json([
+                        'message' => 'Anda tidak memiliki hak akses untuk mengunggah data karyawan OS.',
+                    ], 403);
+                }
+            }
+        }
+
         $userOsId = $authUser->m_os_id ?? null;
         if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
             $userOsId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
@@ -254,6 +287,39 @@ class m_kary extends \App\Models\BasicModels\m_kary
         }
 
         $authUser = auth()->user();
+        if (!$authUser) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
+            $respoId = request('respo_id');
+            if (empty($respoId)) {
+                $respoId = \DB::table('default_users_respo')
+                    ->where('default_users_id', $authUser->id)
+                    ->where('is_active', true)
+                    ->value('m_respo_id');
+            }
+            $menuIds = \DB::table('m_menu')
+                ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
+                ->where('is_active', true)
+                ->pluck('id');
+            if ($menuIds->isNotEmpty()) {
+                $roleIds = $respoId
+                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
+                    : collect();
+                $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
+                    ->whereIn('m_menu_id', $menuIds)
+                    ->whereIn('m_role_id', $roleIds)
+                    ->where('can_create', true)
+                    ->exists();
+                if (!$canCreate) {
+                    return response()->json([
+                        'message' => 'Anda tidak memiliki hak akses untuk mengunggah data karyawan OS.',
+                    ], 403);
+                }
+            }
+        }
+
         $userOsId = $authUser->m_os_id ?? null;
         if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
             $userOsId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
@@ -781,22 +847,53 @@ class m_kary extends \App\Models\BasicModels\m_kary
             "Posisi",
         ];
 
+        $sampleGender = 'Laki-Laki';
+        $sampleCabang = '';
+        $sampleStatusOs = '';
+        $samplePtOs = '';
+        $samplePosisi = '';
+        try {
+            $sampleGender = \DB::table('m_general')
+                ->where('group', 'JENIS KELAMIN')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->value('value') ?: 'Laki-Laki';
+            $sampleCabang = \DB::table('m_branch')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->value('name') ?: '';
+            $sampleStatusOs = \DB::table('m_general')
+                ->where('group', 'STATUS KARYAWAN OUTSOURCE')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->value('value') ?: '';
+            $samplePtOs = \DB::table('m_company_outsourcing')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->value('name') ?: '';
+            $samplePosisi = \DB::table('m_posisi')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->value('name') ?: '';
+        } catch (\Throwable $e) {
+        }
+
         $sampleRows = [
             [
                 "3515010101990001",
                 "",
                 "Budi",
                 "Santoso",
-                "Laki-Laki",
+                $sampleGender,
                 "Sidoarjo",
                 "1999-01-01",
                 "081234567890",
                 "Jl. Contoh No. 1",
-                "HOLDING",
-                "KARYAWAN OUTSOURCE",
-                "PT Contoh OS",
+                $sampleCabang,
+                $sampleStatusOs,
+                $samplePtOs,
                 date('Y-m-d'),
-                "Operator",
+                $samplePosisi,
             ],
         ];
 
@@ -910,6 +1007,39 @@ class m_kary extends \App\Models\BasicModels\m_kary
         }
 
         $authUser = auth()->user();
+        if (!$authUser) {
+            return response()->json(['message' => 'Unauthorized'], 401);
+        }
+
+        if (strtolower((string) ($authUser->user_type ?? '')) !== 'admin') {
+            $respoId = request('respo_id');
+            if (empty($respoId)) {
+                $respoId = \DB::table('default_users_respo')
+                    ->where('default_users_id', $authUser->id)
+                    ->where('is_active', true)
+                    ->value('m_respo_id');
+            }
+            $menuIds = \DB::table('m_menu')
+                ->whereIn('path', ['/m_os_kary', 'm_os_kary', '/m_karyawan', 'm_karyawan'])
+                ->where('is_active', true)
+                ->pluck('id');
+            if ($menuIds->isNotEmpty()) {
+                $roleIds = $respoId
+                    ? \DB::table('m_respo_d')->where('m_respo_id', $respoId)->pluck('m_role_id')
+                    : collect();
+                $canCreate = $roleIds->isNotEmpty() && \DB::table('m_role_det')
+                    ->whereIn('m_menu_id', $menuIds)
+                    ->whereIn('m_role_id', $roleIds)
+                    ->where('can_create', true)
+                    ->exists();
+                if (!$canCreate) {
+                    return response()->json([
+                        'message' => 'Anda tidak memiliki hak akses untuk mengunggah data karyawan OS.',
+                    ], 403);
+                }
+            }
+        }
+
         $userOsId = $authUser->m_os_id ?? null;
         if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
             $userOsId = \DB::table('m_kary')
@@ -975,7 +1105,18 @@ class m_kary extends \App\Models\BasicModels\m_kary
             ->get();
         $posisiMap = [];
         foreach ($posisiRows as $pos) {
-            $posisiMap[strtolower(trim((string) $pos->name))] = $pos->id;
+            $posisiMap[strtolower(trim((string) $pos->name))] = $pos;
+        }
+        $posisiLevelMap = [];
+        try {
+            $lvlRows = \DB::table('m_level_posisi_d as ld')
+                ->join('m_level_posisi as l', 'l.id', '=', 'ld.m_level_posisi_id')
+                ->select('ld.m_posisi_id', 'l.level_name', 'l.sequence')
+                ->get();
+            foreach ($lvlRows as $lr) {
+                $posisiLevelMap[(int) $lr->m_posisi_id] = $lr;
+            }
+        } catch (\Throwable $e) {
         }
 
         $existingNiks = [];
@@ -1092,13 +1233,13 @@ class m_kary extends \App\Models\BasicModels\m_kary
                 $jkId = $genderMap[$jkText];
             }
 
-            $posisiId = null;
+            $posisiObj = null;
             if ($posisiText !== '') {
                 if (!isset($posisiMap[$posisiText])) {
                     $errors[] = "Baris {$excelRow}: Posisi '{$row[13]}' tidak ditemukan.";
                     continue;
                 }
-                $posisiId = $posisiMap[$posisiText];
+                $posisiObj = $posisiMap[$posisiText];
             }
 
             $namaLengkap = trim($namaDepan . ' ' . $namaBelakang);
@@ -1119,7 +1260,8 @@ class m_kary extends \App\Models\BasicModels\m_kary
                 'status_kary_id' => $statusKaryId,
                 'm_company_outsourcing_id' => $ptOsId,
                 'tgl_masuk' => $tglMasukParsed['value'] ?: date('Y-m-d'),
-                'm_posisi_id' => $posisiId,
+                'm_posisi_id' => $posisiObj->id ?? null,
+                'posisi_name' => $posisiObj->name ?? null,
             ];
         }
 
@@ -1142,11 +1284,17 @@ class m_kary extends \App\Models\BasicModels\m_kary
         $creatorId = $authUser->id ?? null;
 
         try {
-            \DB::transaction(function () use ($preparedRows, $now, $expDateCuti, $creatorId) {
+            \DB::transaction(function () use ($preparedRows, $now, $expDateCuti, $creatorId, $posisiLevelMap) {
                 foreach ($preparedRows as $item) {
                     $kode = @$this->helper->generateNomor("KODE KARYAWAN");
                     $nipGen = @$this->helper->generateNomor("KODE NIP KARYAWAN");
                     $nipFinal = $item['nip'] !== '' ? $item['nip'] : ('0' . $nipGen);
+                    $atasanId = $this->resolveDefaultAtasanForImport(
+                        $item['m_comp_id'],
+                        $item['m_subcomp_id'],
+                        $item['m_branch_id'],
+                        $item['m_posisi_id']
+                    );
 
                     $karyId = \DB::table('m_kary')->insertGetId([
                         'kode' => $kode,
@@ -1168,6 +1316,7 @@ class m_kary extends \App\Models\BasicModels\m_kary
                         'm_company_outsourcing_id' => $item['m_company_outsourcing_id'],
                         'tgl_masuk' => $item['tgl_masuk'],
                         'm_posisi_id' => $item['m_posisi_id'],
+                        'atasan_id' => $atasanId,
                         'exp_date_cuti' => $expDateCuti,
                         'is_active' => true,
                         'is_sync' => false,
@@ -1179,13 +1328,35 @@ class m_kary extends \App\Models\BasicModels\m_kary
 
                     \DB::table('m_kary_det_kartu')->insert([
                         'm_kary_id' => $karyId,
+                        'm_comp_id' => $item['m_comp_id'],
                         'ktp_no' => $item['nik'],
-                        'is_active' => true,
                         'creator_id' => $creatorId,
                         'last_editor_id' => $creatorId,
                         'created_at' => $now,
                         'updated_at' => $now,
                     ]);
+
+                    if (!empty($item['m_posisi_id']) || !empty($item['m_branch_id']) || !empty($item['m_subcomp_id'])) {
+                        $lvlInfo = !empty($item['m_posisi_id']) ? ($posisiLevelMap[(int) $item['m_posisi_id']] ?? null) : null;
+                        \DB::table('m_kary_det_jabatan')->insert([
+                            'm_kary_id' => $karyId,
+                            'm_karyawan_id' => $karyId,
+                            'm_comp_id' => $item['m_comp_id'],
+                            'm_subcomp_id' => $item['m_subcomp_id'],
+                            'm_branch_id' => $item['m_branch_id'],
+                            'm_posisi_id' => $item['m_posisi_id'],
+                            'posisi_name' => $item['posisi_name'],
+                            'level_name' => $lvlInfo->level_name ?? null,
+                            'sequence' => $lvlInfo->sequence ?? null,
+                            'start_time' => $item['tgl_masuk'],
+                            'is_primary' => true,
+                            'is_active' => true,
+                            'creator_id' => $creatorId,
+                            'last_editor_id' => $creatorId,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                    }
                 }
             });
 
@@ -1198,6 +1369,58 @@ class m_kary extends \App\Models\BasicModels\m_kary
             return response()->json([
                 'message' => 'Gagal menyimpan data import: ' . $e->getMessage(),
             ], 500);
+        }
+    }
+
+    private function resolveDefaultAtasanForImport($compId, $subcompId, $branchId, $posisiId)
+    {
+        try {
+            $mySeq = 0;
+            if ($posisiId) {
+                $lvl = \DB::table('m_level_posisi_d as ld')
+                    ->join('m_level_posisi as l', 'l.id', '=', 'ld.m_level_posisi_id')
+                    ->where('ld.m_posisi_id', $posisiId)
+                    ->select('l.sequence')
+                    ->first();
+                $mySeq = $lvl ? (int) $lvl->sequence : 0;
+            }
+
+            $findBy = function ($field, $val) use ($mySeq) {
+                if (!$val) {
+                    return null;
+                }
+                return \DB::table('m_kary')
+                    ->join('m_level_posisi_d as ld', 'ld.m_posisi_id', '=', 'm_kary.m_posisi_id')
+                    ->join('m_level_posisi as l', 'l.id', '=', 'ld.m_level_posisi_id')
+                    ->where('m_kary.' . $field, $val)
+                    ->where('m_kary.is_active', true)
+                    ->where('l.sequence', '>', $mySeq)
+                    ->orderBy('l.sequence', 'asc')
+                    ->select('m_kary.id')
+                    ->first();
+            };
+
+            $atasan = $findBy('m_branch_id', $branchId);
+            if (!$atasan) {
+                $atasan = $findBy('m_subcomp_id', $subcompId);
+            }
+            if (!$atasan) {
+                $atasan = $findBy('m_comp_id', $compId);
+            }
+            if (!$atasan) {
+                $atasan = \DB::table('m_kary')
+                    ->join('m_level_posisi_d as ld', 'ld.m_posisi_id', '=', 'm_kary.m_posisi_id')
+                    ->join('m_level_posisi as l', 'l.id', '=', 'ld.m_level_posisi_id')
+                    ->where('m_kary.is_active', true)
+                    ->where('l.sequence', '>=', 5)
+                    ->orderBy('l.sequence', 'asc')
+                    ->select('m_kary.id')
+                    ->first();
+            }
+
+            return $atasan->id ?? null;
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 
