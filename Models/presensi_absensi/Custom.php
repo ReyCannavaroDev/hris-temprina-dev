@@ -1444,6 +1444,64 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         return false;
     }
 
+    private function getAllowedLokasiScope($kary_id): array
+    {
+        if (empty($kary_id)) {
+            return ['ids' => [], 'branch_id' => null];
+        }
+
+        $kary = \DB::table('m_kary')->where('id', $kary_id)->first();
+        if (!$kary) {
+            return ['ids' => [], 'branch_id' => null];
+        }
+
+        $detailIds = \DB::table('m_kary_d_lokasi')
+            ->where('m_kary_id', $kary_id)
+            ->pluck('presensi_lokasi_id')
+            ->filter()
+            ->map(fn($id) => (int)$id)
+            ->unique()
+            ->values()
+            ->toArray();
+
+        // Prioritaskan ketat lokasi yang terdaftar di tab Lokasi (m_kary_d_lokasi).
+        // Jangan campur dengan branch_id atau presensi_lokasi_default_id lama jika m_kary_d_lokasi sudah diisi.
+        if (!empty($detailIds)) {
+            return ['ids' => $detailIds, 'branch_id' => null];
+        }
+
+        if (!empty($kary->presensi_lokasi_default_id)) {
+            return ['ids' => [(int)$kary->presensi_lokasi_default_id], 'branch_id' => null];
+        }
+
+        return ['ids' => [], 'branch_id' => !empty($kary->m_branch_id) ? (int)$kary->m_branch_id : null];
+    }
+
+    private function queryAllowedLokasiWithIp($kary_id)
+    {
+        $scope = $this->getAllowedLokasiScope($kary_id);
+        if (empty($scope['ids']) && empty($scope['branch_id'])) {
+            return collect();
+        }
+
+        $query = \DB::table('presensi_lokasi')
+            ->where('is_active', true)
+            ->whereNotNull('ip_address')
+            ->where('ip_address', '<>', '');
+
+        if (!empty($scope['ids'])) {
+            $query->whereIn('id', $scope['ids']);
+        } elseif (!empty($scope['branch_id'])) {
+            $branchId = $scope['branch_id'];
+            $query->where(function ($q) use ($branchId) {
+                $q->where('branch_id', $branchId)
+                  ->orWhere('comp_id', $branchId);
+            });
+        }
+
+        return $query->get();
+    }
+
     private function isClientIpDenied($kary_id, $clientIp = null)
     {
         if (!$clientIp) {
@@ -1456,35 +1514,7 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             return false;
         }
 
-        $kary = \DB::table('m_kary')->where('id', $kary_id)->first();
-        if (!$kary) {
-            return false;
-        }
-
-        $lokasiIds = \DB::table('m_kary_d_lokasi')->where('m_kary_id', $kary_id)->pluck('presensi_lokasi_id')->toArray();
-        if (!empty($kary->presensi_lokasi_default_id)) {
-            $lokasiIds[] = $kary->presensi_lokasi_default_id;
-        }
-
-        $query = \DB::table('presensi_lokasi')
-            ->where('is_active', true)
-            ->whereNotNull('ip_address')
-            ->where('ip_address', '<>', '');
-
-        if (!empty($kary->m_branch_id)) {
-            $query->where(function ($q) use ($lokasiIds, $kary) {
-                if (!empty($lokasiIds)) {
-                    $q->whereIn('id', $lokasiIds)
-                      ->orWhere('branch_id', $kary->m_branch_id);
-                } else {
-                    $q->where('branch_id', $kary->m_branch_id);
-                }
-            });
-        } elseif (!empty($lokasiIds)) {
-            $query->whereIn('id', $lokasiIds);
-        }
-
-        $lokasis = $query->get();
+        $lokasis = $this->queryAllowedLokasiWithIp($kary_id);
 
         foreach ($lokasis as $lok) {
             $rules = $this->parseIpRules($lok->ip_address);
@@ -1515,35 +1545,7 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             return false;
         }
 
-        $kary = \DB::table('m_kary')->where('id', $kary_id)->first();
-        if (!$kary) {
-            return false;
-        }
-
-        $lokasiIds = \DB::table('m_kary_d_lokasi')->where('m_kary_id', $kary_id)->pluck('presensi_lokasi_id')->toArray();
-        if (!empty($kary->presensi_lokasi_default_id)) {
-            $lokasiIds[] = $kary->presensi_lokasi_default_id;
-        }
-
-        $query = \DB::table('presensi_lokasi')
-            ->where('is_active', true)
-            ->whereNotNull('ip_address')
-            ->where('ip_address', '<>', '');
-
-        if (!empty($kary->m_branch_id)) {
-            $query->where(function ($q) use ($lokasiIds, $kary) {
-                if (!empty($lokasiIds)) {
-                    $q->whereIn('id', $lokasiIds)
-                      ->orWhere('branch_id', $kary->m_branch_id);
-                } else {
-                    $q->where('branch_id', $kary->m_branch_id);
-                }
-            });
-        } elseif (!empty($lokasiIds)) {
-            $query->whereIn('id', $lokasiIds);
-        }
-
-        $lokasis = $query->get();
+        $lokasis = $this->queryAllowedLokasiWithIp($kary_id);
 
         foreach ($lokasis as $lok) {
             $rules = $this->parseIpRules($lok->ip_address);
@@ -1573,14 +1575,49 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
 
     private function distance($lat, $long, $kary_id)
     {
-        // dd($lat, $long, $kary_id);
         $distance = DB::select("select distance_location(?,?,?)", [$lat, $long, $kary_id]);
-        if (count($distance)) {
-            $location = json_decode($distance[0]->distance_location);
-            return @$location[0] ?? false;
-        } else {
+        if (!count($distance)) {
             return false;
         }
+
+        $locations = json_decode($distance[0]->distance_location);
+        if (empty($locations) || !is_array($locations)) {
+            return false;
+        }
+
+        $scope = $this->getAllowedLokasiScope($kary_id);
+
+        // Jika karyawan punya lokasi spesifik (m_kary_d_lokasi / presensi_lokasi_default_id),
+        // validasi ulang agar lokasi di luar daftar tersebut (misal lokasi lama/cabang lain) tidak lolos.
+        if (!empty($scope['ids'])) {
+            foreach ($locations as $loc) {
+                if (!empty($loc->id) && in_array((int)$loc->id, $scope['ids'], true)) {
+                    return $loc;
+                }
+            }
+            return false;
+        }
+
+        if (!empty($scope['branch_id'])) {
+            $branchLocIds = \DB::table('presensi_lokasi')
+                ->where('is_active', true)
+                ->where(function ($q) use ($scope) {
+                    $q->where('branch_id', $scope['branch_id'])
+                      ->orWhere('comp_id', $scope['branch_id']);
+                })
+                ->pluck('id')
+                ->map(fn($id) => (int)$id)
+                ->toArray();
+
+            foreach ($locations as $loc) {
+                if (!empty($loc->id) && in_array((int)$loc->id, $branchLocIds, true)) {
+                    return $loc;
+                }
+            }
+            return false;
+        }
+
+        return $locations[0] ?? false;
     }
 
     public function custom_distance_check($req)

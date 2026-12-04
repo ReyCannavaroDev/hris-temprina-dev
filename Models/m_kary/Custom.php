@@ -209,6 +209,26 @@ class m_kary extends \App\Models\BasicModels\m_kary
             try {
                 \DB::table('m_kary')->where('id', $karyId)->update(['is_sync' => false]);
                 \DB::table('default_users')->where('m_kary_id', $karyId)->update(['is_sync' => false]);
+
+                // Sinkronkan presensi_lokasi_default_id dengan m_kary_d_lokasi agar lokasi lama tidak nyangkut
+                $detailLokasiIds = \DB::table('m_kary_d_lokasi')
+                    ->where('m_kary_id', $karyId)
+                    ->pluck('presensi_lokasi_id')
+                    ->filter()
+                    ->values()
+                    ->toArray();
+                if (!empty($detailLokasiIds)) {
+                    $currentDefault = \DB::table('m_kary')->where('id', $karyId)->value('presensi_lokasi_default_id');
+                    if (empty($currentDefault) || !in_array((int)$currentDefault, array_map('intval', $detailLokasiIds), true)) {
+                        \DB::table('m_kary')->where('id', $karyId)->update([
+                            'presensi_lokasi_default_id' => $detailLokasiIds[0],
+                        ]);
+                    }
+                } elseif (array_key_exists('m_kary_d_lokasi', $arrayData) || request()->has('m_kary_d_lokasi')) {
+                    \DB::table('m_kary')->where('id', $karyId)->update([
+                        'presensi_lokasi_default_id' => null,
+                    ]);
+                }
             } catch (\Throwable $e) {}
             self::syncSisaCuti($karyId);
         }
@@ -413,6 +433,26 @@ class m_kary extends \App\Models\BasicModels\m_kary
             try {
                 \DB::table('m_kary')->where('id', $karyId)->update(['is_sync' => false]);
                 \DB::table('default_users')->where('m_kary_id', $karyId)->update(['is_sync' => false]);
+
+                // Sinkronkan presensi_lokasi_default_id dengan m_kary_d_lokasi agar lokasi lama tidak nyangkut
+                $detailLokasiIds = \DB::table('m_kary_d_lokasi')
+                    ->where('m_kary_id', $karyId)
+                    ->pluck('presensi_lokasi_id')
+                    ->filter()
+                    ->values()
+                    ->toArray();
+                if (!empty($detailLokasiIds)) {
+                    $currentDefault = \DB::table('m_kary')->where('id', $karyId)->value('presensi_lokasi_default_id');
+                    if (empty($currentDefault) || !in_array((int)$currentDefault, array_map('intval', $detailLokasiIds), true)) {
+                        \DB::table('m_kary')->where('id', $karyId)->update([
+                            'presensi_lokasi_default_id' => $detailLokasiIds[0],
+                        ]);
+                    }
+                } elseif (array_key_exists('m_kary_d_lokasi', $arrayData) || request()->has('m_kary_d_lokasi')) {
+                    \DB::table('m_kary')->where('id', $karyId)->update([
+                        'presensi_lokasi_default_id' => null,
+                    ]);
+                }
             } catch (\Throwable $e) {}
             self::syncSisaCuti($karyId);
         }
