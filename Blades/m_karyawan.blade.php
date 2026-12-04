@@ -19,7 +19,7 @@
             :aria-pressed="tanpaJadwalOnly ? 'true' : 'false'"
             :class="tanpaJadwalOnly?'bg-amber-700 text-white hover:bg-amber-800 border border-amber-700':'border border-amber-700 text-amber-800 bg-white hover:bg-amber-700 hover:text-white'"
             class="cursor-pointer duration-200 rounded-md py-1 px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-1">
-            Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold">({{ tanpaJadwalCount }})</span>
+            Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold" v-text="'(' + tanpaJadwalCount + ')'"></span>
           </button>
         </div>
       </div>

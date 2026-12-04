@@ -38,7 +38,7 @@
       ]">
         <div
           class="flex justify-center items-center px-2.5 py-1.5 text-xs font-medium rounded border border-amber-700 text-amber-800 bg-white hover:bg-amber-700 hover:text-white transition-colors duration-200 cursor-pointer">
-          <icon fa="calendar" size="sm mr-1" /> Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold">({{ tanpaJadwalCount }})</span>
+          <icon fa="calendar" size="sm mr-1" /> Belum Ada Jadwal<span v-if="tanpaJadwalCount !== null" class="ml-1 font-semibold" v-text="'(' + tanpaJadwalCount + ')'"></span>
         </div>
       </ButtonMultiSelect>
 
