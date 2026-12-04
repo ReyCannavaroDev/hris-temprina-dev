@@ -1587,11 +1587,21 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
 
         $scope = $this->getAllowedLokasiScope($kary_id);
 
-        // Jika karyawan punya lokasi spesifik (m_kary_d_lokasi / presensi_lokasi_default_id),
-        // validasi ulang agar lokasi di luar daftar tersebut (misal lokasi lama/cabang lain) tidak lolos.
+        // Fungsi DB distance_location mengembalikan {nama, lat, long, distance} tanpa id.
+        // Cocokkan berdasarkan id (jika tersedia) ATAU nama lokasi yang diizinkan.
         if (!empty($scope['ids'])) {
+            $allowedLokasis = \DB::table('presensi_lokasi')
+                ->where('is_active', true)
+                ->whereIn('id', $scope['ids'])
+                ->select('id', 'nama')
+                ->get();
+            $allowedIds = $allowedLokasis->pluck('id')->map(fn($id) => (int)$id)->toArray();
+            $allowedNames = $allowedLokasis->pluck('nama')->map(fn($n) => strtolower(trim((string)$n)))->filter()->toArray();
+
             foreach ($locations as $loc) {
-                if (!empty($loc->id) && in_array((int)$loc->id, $scope['ids'], true)) {
+                $locIdMatch = !empty($loc->id) && in_array((int)$loc->id, $allowedIds, true);
+                $locNameMatch = !empty($loc->nama) && in_array(strtolower(trim((string)$loc->nama)), $allowedNames, true);
+                if ($locIdMatch || $locNameMatch) {
                     return $loc;
                 }
             }
@@ -1599,18 +1609,21 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         }
 
         if (!empty($scope['branch_id'])) {
-            $branchLocIds = \DB::table('presensi_lokasi')
+            $branchLokasis = \DB::table('presensi_lokasi')
                 ->where('is_active', true)
                 ->where(function ($q) use ($scope) {
                     $q->where('branch_id', $scope['branch_id'])
                       ->orWhere('comp_id', $scope['branch_id']);
                 })
-                ->pluck('id')
-                ->map(fn($id) => (int)$id)
-                ->toArray();
+                ->select('id', 'nama')
+                ->get();
+            $branchLocIds = $branchLokasis->pluck('id')->map(fn($id) => (int)$id)->toArray();
+            $branchLocNames = $branchLokasis->pluck('nama')->map(fn($n) => strtolower(trim((string)$n)))->filter()->toArray();
 
             foreach ($locations as $loc) {
-                if (!empty($loc->id) && in_array((int)$loc->id, $branchLocIds, true)) {
+                $locIdMatch = !empty($loc->id) && in_array((int)$loc->id, $branchLocIds, true);
+                $locNameMatch = !empty($loc->nama) && in_array(strtolower(trim((string)$loc->nama)), $branchLocNames, true);
+                if ($locIdMatch || $locNameMatch) {
                     return $loc;
                 }
             }
