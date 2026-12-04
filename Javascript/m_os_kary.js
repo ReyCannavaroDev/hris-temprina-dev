@@ -1277,6 +1277,8 @@ async function onSave() {
 
 const activeBtn = ref()
 const statusFilter = ref(null)
+const tanpaJadwalOnly = ref(false)
+const tanpaJadwalCount = ref(null)
 
 let initialRespo = {}
 try {
@@ -1308,8 +1310,39 @@ const reloadRespo = () => {
     }
 }
 
+async function loadSummaryTanpaJadwal() {
+    try {
+        const q = new URLSearchParams({ type: 'os' })
+        if (data.branch_id && data.branch_id !== 'undefined' && data.branch_id !== 'null') {
+            q.set('m_branch_id', data.branch_id)
+        } else if (data.subcomp_id && data.subcomp_id !== 'undefined' && data.subcomp_id !== 'null') {
+            q.set('m_subcomp_id', data.subcomp_id)
+        }
+        if (store.user.data?.m_os_id) {
+            q.set('m_os_id', store.user.data.m_os_id)
+        }
+        const res = await fetch(`${store.server.url_backend}/operation${endpointApi}/summary_tanpa_jadwal?${q.toString()}`, {
+            headers: {
+                'Content-Type': 'Application/json',
+                Authorization: `${store.user.token_type} ${store.user.token}`
+            }
+        })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        const json = await res.json()
+        tanpaJadwalCount.value = Number(json?.data?.count ?? json?.count ?? 0)
+    } catch (e) {
+        tanpaJadwalCount.value = null
+    }
+}
+
+function toggleTanpaJadwal() {
+    tanpaJadwalOnly.value = !tanpaJadwalOnly.value
+    apiTable.value?.reload()
+}
+
 onBeforeMount(async () => {
     reloadRespo()
+    loadSummaryTanpaJadwal()
 })
 
 function filterShowData(params, noBtn) {
@@ -1406,7 +1439,7 @@ const landing = reactive({
         },
         params: computed(() => {
             const p = {
-                scopes: 'kary_os,respo_os',
+                scopes: tanpaJadwalOnly.value ? 'kary_os,respo_os,tanpa_jadwal' : 'kary_os,respo_os',
                 // 50 baris: halaman pertama harus lebih tinggi dari layar, kalau muat semua scrollbar tidak muncul dan data berikutnya tidak pernah dimuat
                 paginate: 50,
                 kary_id: store.user.data?.m_kary_id ?? 0,
@@ -1521,6 +1554,28 @@ const landing = reactive({
         }
     },
     {
+        field: 'jadwal_kerja_label',
+        headerName: 'Jadwal Kerja',
+        filter: false,
+        sortable: false,
+        flex: 1,
+        resizable: true,
+        cellClass: ['border-r', '!border-gray-200', 'justify-start'],
+        cellRenderer: (params) => {
+            const label = params.value || (params.data && params.data.jadwal_kerja_label);
+            const el = document.createElement('span');
+            if (label) {
+                el.className = 'text-xs text-gray-800';
+                el.textContent = String(label);
+            } else {
+                el.className = 'text-blue-700 font-semibold text-xs';
+                el.style.color = '#1d4ed8';
+                el.textContent = 'Belum Diisi';
+            }
+            return el;
+        }
+    },
+    {
         headerName: 'Status',
         field: 'is_active',
         filter: true,
@@ -1565,6 +1620,7 @@ onMounted(() => {
         if (currentRespo !== lastRespo) {
             lastRespo = currentRespo
             reloadRespo()
+            loadSummaryTanpaJadwal()
             apiTable.value?.reload()
         }
     }, 1000)
@@ -1579,6 +1635,7 @@ onBeforeUnmount(() => {
 onActivated(() => {
     //  reload respo dan table api landing
     reloadRespo()
+    loadSummaryTanpaJadwal()
     if (apiTable.value) {
         apiTable.value.reload()
     }

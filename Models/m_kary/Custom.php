@@ -760,15 +760,23 @@ class m_kary extends \App\Models\BasicModels\m_kary
     }
 
     /**
-     * Ringkasan jumlah karyawan reguler aktif yang belum terhubung ke jadwal kerja aktif di t_jadwal_kerja_d_n.
+     * Ringkasan jumlah karyawan aktif yang belum terhubung ke jadwal kerja aktif di t_jadwal_kerja_d_n.
+     * Parameter type=os menghitung karyawan OS (kary_os + respo_os), default menghitung reguler (nonos + respo).
      */
     public function custom_summary_tanpa_jadwal()
     {
         try {
             $m_divisi_id = request('m_divisi_id');
-            $count = self::query()
-                ->nonos()
-                ->respo()
+            $isOs = strtolower((string) request('type')) === 'os';
+
+            $query = self::query();
+            if ($isOs) {
+                $query->kary_os()->respo_os();
+            } else {
+                $query->nonos()->respo();
+            }
+
+            $count = $query
                 ->tanpa_jadwal()
                 ->where('m_kary.is_active', true)
                 ->when(!empty($m_divisi_id) && is_numeric($m_divisi_id), function ($q) use ($m_divisi_id) {

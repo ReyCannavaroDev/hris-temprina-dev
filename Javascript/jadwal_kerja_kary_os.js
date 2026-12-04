@@ -315,6 +315,7 @@ async function onSave() {
 //  @else----------------------- LANDING
 const activeBtn = ref()
 const infoOutstanding = ref(null)
+const tanpaJadwalCount = ref(null)
 let data = reactive({
   subcomp_id: null,
   branch_id: null,
@@ -338,9 +339,29 @@ function reloadRespo() {
 
 reloadRespo()
 
+async function loadSummaryTanpaJadwal() {
+  try {
+    const q = new URLSearchParams({ type: 'os' })
+    if (data.branch_id) q.set('m_branch_id', data.branch_id)
+    else if (data.subcomp_id) q.set('m_subcomp_id', data.subcomp_id)
+    if (store.user.data?.m_os_id) q.set('m_os_id', store.user.data.m_os_id)
+    const res = await fetch(`${store.server.url_backend}/operation/m_kary/summary_tanpa_jadwal?${q.toString()}`, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      }
+    })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    const json = await res.json()
+    tanpaJadwalCount.value = Number(json?.data?.count ?? json?.count ?? 0)
+  } catch (e) {
+    tanpaJadwalCount.value = null
+  }
+}
+
 onBeforeMount(async () => {
   reloadRespo()
-  console.log('jarwok', data.subcomp_id)
+  loadSummaryTanpaJadwal()
 })
 
 function multiCreate(items) {
@@ -632,6 +653,7 @@ const landing = reactive({
 
 onActivated(() => {
   reloadRespo()
+  loadSummaryTanpaJadwal()
   //  reload table api landing
   if (apiTable.value) {
     apiTable.value.reload()
