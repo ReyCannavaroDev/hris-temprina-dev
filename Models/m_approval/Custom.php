@@ -21,7 +21,7 @@ class m_approval extends \App\Models\BasicModels\m_approval
     public $updateable = ["m_comp_id","m_dir_id","m_menu_id","desc","is_active","creator_id","last_editor_id","name","code","note","identifier","m_branch_id"];
     public $searchable = ["id","m_comp_id","m_dir_id","m_menu_id","desc","is_active","creator_id","last_editor_id","created_at","updated_at","name","code","note","identifier","m_branch_id"];
 
-    public function m_branch()
+    public function m_branch() :\BelongsTo
     {
         return $this->belongsTo('App\Models\BasicModels\m_branch', 'm_branch_id', 'id');
     }
