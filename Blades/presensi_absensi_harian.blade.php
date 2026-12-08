@@ -60,11 +60,10 @@
             Authorization: `${store.user.token_type} ${store.user.token}`
           },
           params: {
-            simplest:true,
-            single:true,
-            where:`this.is_active='true'  AND this.m_branch_id = ${headerValues.m_branch_id}`,
-            transform:false,
-            selectfield:'name.value,this.id'
+            scopes: 'Name',
+            join: false,
+            transform: false,
+            where: `this.is_active='true' AND this.m_branch_id = ${headerValues.m_branch_id}`
           }
       }" fa-icon="search" :check="true" placeholder="Divisi" />
   </div>
