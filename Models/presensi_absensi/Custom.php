@@ -14,6 +14,7 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
     private $now;
 
     protected static ?bool $hasCheckoutDateColumn = null;
+    protected static ?bool $hasSnapshotColumns = null;
 
     public function __construct()
     {
@@ -28,6 +29,16 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 }
             }
         }
+
+        if ($this->hasSnapshotColumns()) {
+            foreach (['snapshot_nama_jadwal', 'snapshot_tipe_hari', 'snapshot_jam_masuk', 'snapshot_jam_keluar'] as $snapCol) {
+                foreach (['fillable', 'columns', 'createable', 'updateable', 'searchable'] as $prop) {
+                    if (isset($this->{$prop}) && is_array($this->{$prop}) && !in_array($snapCol, $this->{$prop})) {
+                        $this->{$prop}[] = $snapCol;
+                    }
+                }
+            }
+        }
     }
 
     public function transformRowData(array $row)
@@ -38,7 +49,67 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         if (!empty($row['checkout_time']) && empty($row['checkout_date'])) {
             $row['checkout_date'] = $row['tanggal'] ?? null;
         }
+        $row['jadwal_shift_display'] = $this->buildShiftDisplay(
+            $row['shift'] ?? null,
+            $row['snapshot_jam_masuk'] ?? null,
+            $row['snapshot_jam_keluar'] ?? null,
+            $row['snapshot_tipe_hari'] ?? null,
+            $row['snapshot_nama_jadwal'] ?? null
+        );
         return $row;
+    }
+
+    protected function hasSnapshotColumns(): bool
+    {
+        if (self::$hasSnapshotColumns === null) {
+            try {
+                self::$hasSnapshotColumns = \Schema::hasColumn($this->getTable(), 'snapshot_jam_masuk')
+                    && \Schema::hasColumn($this->getTable(), 'snapshot_jam_keluar')
+                    && \Schema::hasColumn($this->getTable(), 'snapshot_tipe_hari')
+                    && \Schema::hasColumn($this->getTable(), 'snapshot_nama_jadwal');
+            } catch (\Throwable $e) {
+                self::$hasSnapshotColumns = false;
+            }
+        }
+        return self::$hasSnapshotColumns;
+    }
+
+    protected function normalizeScheduleTime($timeVal): ?string
+    {
+        if ($timeVal === null || trim((string)$timeVal) === '') {
+            return null;
+        }
+        try {
+            return Carbon::parse((string)$timeVal)->format('H:i:s');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    protected function buildShiftDisplay($shift, $jamMasuk = null, $jamKeluar = null, $tipeHari = null, $namaJadwal = null): string
+    {
+        $base = trim((string)($shift ?: $namaJadwal ?: ''));
+        $tipeUpper = strtoupper(trim((string)$tipeHari));
+
+        if ($tipeUpper === 'LIBUR') {
+            return $base !== '' ? $base : 'LIBUR';
+        }
+
+        $masukShort = !empty($jamMasuk) ? substr((string)$jamMasuk, 0, 5) : null;
+        $keluarShort = !empty($jamKeluar) ? substr((string)$jamKeluar, 0, 5) : null;
+
+        if ($masukShort && $keluarShort) {
+            $jamRange = $masukShort . ' - ' . $keluarShort;
+            if ($base === '') {
+                return $jamRange;
+            }
+            if (str_contains($base, $jamRange)) {
+                return $base;
+            }
+            return $base . ' (' . $jamRange . ')';
+        }
+
+        return $base !== '' ? $base : '-';
     }
 
     protected function hasCheckoutDateColumn(): bool
@@ -185,6 +256,10 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             't_jadwal_kerja_d_n_id' => null,
             't_jadwal_kerja_d_hari_n_id' => null,
             'shift' => null,
+            'snapshot_nama_jadwal' => null,
+            'snapshot_tipe_hari' => null,
+            'snapshot_jam_masuk' => null,
+            'snapshot_jam_keluar' => null,
         ];
 
         if (!$karyId) {
@@ -242,10 +317,15 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         $mJamKerja = null;
         $mJamKerjaId = null;
         $shift = null;
+        $snapshotNamaJadwal = $jadwal->master_keterangan ?? null;
+        $snapshotTipeHari = null;
+        $snapshotJamMasuk = null;
+        $snapshotJamKeluar = null;
 
         if ($jamKerjaRow) {
             $tipeHari = strtoupper(trim((string)($jamKerjaRow->tipe_hari ?? 'KERJA')));
             if (empty($tipeHari)) $tipeHari = 'KERJA';
+            $snapshotTipeHari = $tipeHari;
 
             if ($tipeHari === 'LIBUR') {
                 $mJamKerjaId = null;
@@ -257,6 +337,9 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 }
                 $wMulai = $mJamKerja->waktu_mulai ?? ($jamKerjaRow->waktu_mulai ?? null);
                 $wAkhir = $mJamKerja->waktu_akhir ?? ($jamKerjaRow->waktu_akhir ?? null);
+                $snapshotJamMasuk = $this->normalizeScheduleTime($wMulai);
+                $snapshotJamKeluar = $this->normalizeScheduleTime($wAkhir);
+
                 if ($mJamKerja && !empty($mJamKerja->desc)) {
                     $shift = $mJamKerja->desc;
                 } elseif ($mJamKerja && !empty($mJamKerja->kode)) {
@@ -267,6 +350,9 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                     $shift = $jadwal->master_keterangan;
                 } else {
                     $shift = 'REGULER';
+                }
+                if (empty($snapshotNamaJadwal)) {
+                    $snapshotNamaJadwal = $shift;
                 }
             }
         } elseif ($jadwal && !empty($jadwal->master_keterangan)) {
@@ -282,6 +368,10 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             't_jadwal_kerja_d_n_id' => $jadwal->id ?? null,
             't_jadwal_kerja_d_hari_n_id' => $fromNewTable ? ($jamKerjaRow->id ?? null) : null,
             'shift' => $shift,
+            'snapshot_nama_jadwal' => $snapshotNamaJadwal,
+            'snapshot_tipe_hari' => $snapshotTipeHari,
+            'snapshot_jam_masuk' => $snapshotJamMasuk,
+            'snapshot_jam_keluar' => $snapshotJamKeluar,
         ];
     }
 
@@ -292,27 +382,33 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         }
 
         $absenDateStr = Carbon::parse($absenRow->tanggal)->format('Y-m-d');
-        $jamKerjaRow = null;
-        if (!empty($absenRow->t_jadwal_kerja_d_hari_n_id)) {
-            $jamKerjaRow = DB::table('t_jadwal_kerja_d_hari_n')
-                ->where('id', $absenRow->t_jadwal_kerja_d_hari_n_id)
-                ->first();
-        }
-
-        $resolved = null;
-        if (!$jamKerjaRow) {
-            $resolved = $this->resolveJadwalKerjaHari($karyId, $absenDateStr);
-            $jamKerjaRow = $resolved['jam_kerja_row'];
-        }
-
+        $waktuMulai = $absenRow->snapshot_jam_masuk ?? null;
+        $waktuAkhir = $absenRow->snapshot_jam_keluar ?? null;
         $mJamKerja = null;
-        $mJamKerjaId = $absenRow->m_jam_kerja_id ?? ($jamKerjaRow->m_jam_kerja_id ?? null);
-        if ($mJamKerjaId) {
-            $mJamKerja = DB::table('m_jam_kerja')->where('id', $mJamKerjaId)->first();
-        }
 
-        $waktuMulai = $jamKerjaRow->waktu_mulai ?? ($mJamKerja->waktu_mulai ?? null);
-        $waktuAkhir = $jamKerjaRow->waktu_akhir ?? ($mJamKerja->waktu_akhir ?? null);
+        if (empty($waktuMulai) || empty($waktuAkhir)) {
+            $jamKerjaRow = null;
+            if (!empty($absenRow->t_jadwal_kerja_d_hari_n_id)) {
+                $jamKerjaRow = DB::table('t_jadwal_kerja_d_hari_n')
+                    ->where('id', $absenRow->t_jadwal_kerja_d_hari_n_id)
+                    ->first();
+            }
+
+            if (!$jamKerjaRow) {
+                $resolved = $this->resolveJadwalKerjaHari($karyId, $absenDateStr);
+                $jamKerjaRow = $resolved['jam_kerja_row'];
+            }
+
+            $mJamKerjaId = $absenRow->m_jam_kerja_id ?? ($jamKerjaRow->m_jam_kerja_id ?? null);
+            if ($mJamKerjaId) {
+                $mJamKerja = DB::table('m_jam_kerja')->where('id', $mJamKerjaId)->first();
+            }
+
+            $waktuMulai = $jamKerjaRow->waktu_mulai ?? ($mJamKerja->waktu_mulai ?? null);
+            $waktuAkhir = $jamKerjaRow->waktu_akhir ?? ($mJamKerja->waktu_akhir ?? null);
+        } elseif (!empty($absenRow->m_jam_kerja_id)) {
+            $mJamKerja = DB::table('m_jam_kerja')->where('id', $absenRow->m_jam_kerja_id)->first();
+        }
         $isValidScheduleTimes = !empty($waktuMulai)
             && !empty($waktuAkhir)
             && !($waktuMulai === '00:00:00' && $waktuAkhir === '00:00:00')
@@ -1146,8 +1242,12 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             $data["t_jadwal_kerja_n_id"] = $snapshot['t_jadwal_kerja_n_id'];
             $data["t_jadwal_kerja_d_hari_n_id"] = $snapshot['t_jadwal_kerja_d_hari_n_id'];
             $data["shift"] = $snapshot['shift'];
+            $data["snapshot_nama_jadwal"] = $snapshot['snapshot_nama_jadwal'];
+            $data["snapshot_tipe_hari"] = $snapshot['snapshot_tipe_hari'];
+            $data["snapshot_jam_masuk"] = $snapshot['snapshot_jam_masuk'];
+            $data["snapshot_jam_keluar"] = $snapshot['snapshot_jam_keluar'];
 
-            $new = $this->create([
+            $createPayload = [
                 'tanggal'                    => $todayStr,
                 'status'                     => 'WORKING',
                 'checkin_time'               => $now->format('H:i:s'),
@@ -1165,7 +1265,16 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 't_jadwal_kerja_d_n_id'      => $snapshot['t_jadwal_kerja_d_n_id'],
                 't_jadwal_kerja_d_hari_n_id' => $snapshot['t_jadwal_kerja_d_hari_n_id'],
                 'shift'                      => $snapshot['shift'],
-            ]);
+            ];
+
+            if ($this->hasSnapshotColumns()) {
+                $createPayload['snapshot_nama_jadwal'] = $snapshot['snapshot_nama_jadwal'];
+                $createPayload['snapshot_tipe_hari'] = $snapshot['snapshot_tipe_hari'];
+                $createPayload['snapshot_jam_masuk'] = $snapshot['snapshot_jam_masuk'];
+                $createPayload['snapshot_jam_keluar'] = $snapshot['snapshot_jam_keluar'];
+            }
+
+            $new = $this->create($createPayload);
 
             DB::commit();
             return $this->helper->customResponse("Checkin berhasil", 200, array_merge($data, [
@@ -1339,6 +1448,7 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             }
 
             // Pertahankan snapshot dari saat checkin; backfill hanya jika belum terisi
+            $fallbackSnapshot = null;
             if (
                 empty($presensiAktif->m_jam_kerja_id)
                 && empty($presensiAktif->t_jadwal_kerja_n_id)
@@ -1356,6 +1466,27 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 $fallbackSnapshot = $this->resolveJadwalKerjaHari($kary_id, $presensiAktif->tanggal);
                 if (!empty($fallbackSnapshot['shift'])) {
                     $updatePayload["shift"] = $fallbackSnapshot['shift'];
+                }
+            }
+
+            if ($this->hasSnapshotColumns()) {
+                $missingSnapCols = empty($presensiAktif->snapshot_nama_jadwal)
+                    || empty($presensiAktif->snapshot_tipe_hari)
+                    || (empty($presensiAktif->snapshot_jam_masuk) && strtoupper((string)($presensiAktif->snapshot_tipe_hari ?? '')) !== 'LIBUR');
+                if ($missingSnapCols) {
+                    $fallbackSnapshot = $fallbackSnapshot ?? $this->resolveJadwalKerjaHari($kary_id, $presensiAktif->tanggal);
+                    if (empty($presensiAktif->snapshot_nama_jadwal)) {
+                        $updatePayload["snapshot_nama_jadwal"] = $fallbackSnapshot['snapshot_nama_jadwal'];
+                    }
+                    if (empty($presensiAktif->snapshot_tipe_hari)) {
+                        $updatePayload["snapshot_tipe_hari"] = $fallbackSnapshot['snapshot_tipe_hari'];
+                    }
+                    if (empty($presensiAktif->snapshot_jam_masuk)) {
+                        $updatePayload["snapshot_jam_masuk"] = $fallbackSnapshot['snapshot_jam_masuk'];
+                    }
+                    if (empty($presensiAktif->snapshot_jam_keluar)) {
+                        $updatePayload["snapshot_jam_keluar"] = $fallbackSnapshot['snapshot_jam_keluar'];
+                    }
                 }
             }
 
@@ -1928,7 +2059,10 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 }
             }
 
-            if ($jamKerjaRow && strtoupper(trim((string)($jamKerjaRow->tipe_hari ?? ''))) === 'LIBUR') {
+            if ($absen && !empty($absen->snapshot_tipe_hari) && strtoupper(trim((string)$absen->snapshot_tipe_hari)) === 'LIBUR') {
+                $type = 'Hari Libur';
+                $status = 'LIBUR';
+            } elseif ($jamKerjaRow && strtoupper(trim((string)($jamKerjaRow->tipe_hari ?? ''))) === 'LIBUR') {
                 $type = 'Hari Libur';
                 $status = 'LIBUR';
             }
@@ -1962,7 +2096,17 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
                 "status" => $status,
                 "tanggal" => $absen ? $absen->tanggal : null,
                 "checkout_date" => $hasCheckoutDate ? ($absen->checkout_date ?? null) : null,
-                "shift" => $absen->shift ?? null,
+                "shift" => $absen ? $this->buildShiftDisplay(
+                    $absen->shift ?? null,
+                    $absen->snapshot_jam_masuk ?? null,
+                    $absen->snapshot_jam_keluar ?? null,
+                    $absen->snapshot_tipe_hari ?? null,
+                    $absen->snapshot_nama_jadwal ?? null
+                ) : null,
+                "snapshot_nama_jadwal" => $absen->snapshot_nama_jadwal ?? null,
+                "snapshot_tipe_hari" => $absen->snapshot_tipe_hari ?? null,
+                "snapshot_jam_masuk" => $absen->snapshot_jam_masuk ?? null,
+                "snapshot_jam_keluar" => $absen->snapshot_jam_keluar ?? null,
                 "catatan_in" => $absen->catatan_in ?? null,
                 "catatan_out" => $absen->catatan_out ?? null,
                 "checkin_lat" => $absen->checkin_lat ?? null,

@@ -852,6 +852,20 @@ const landing = reactive({
         : `<span class="text-red-500 rounded-md text-xs font-medium px-4 py-1 inline-block capitalize">Tidak</span>`
     }
   },
+  {
+    field: 'shift',
+    headerName: 'Jadwal / Shift',
+    filter: true,
+    sortable: true,
+    filter: 'ColFilter',
+    resizable: true,
+    flex: 1,
+    cellClass: ['border-r', '!border-gray-200', 'justify-start'],
+    cellRenderer: (params) => {
+      const text = params.data?.jadwal_shift_display || params.value || '-';
+      return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  },
   ]
 
 })

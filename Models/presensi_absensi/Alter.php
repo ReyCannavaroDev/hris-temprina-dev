@@ -31,6 +31,18 @@ class presensiabsensi extends Migration
                 if (!Schema::hasColumn($this->tableName, 'checkout_date')) {
                     $table->date('checkout_date')->nullable()->after('checkout_time');
                 }
+                if (!Schema::hasColumn($this->tableName, 'snapshot_nama_jadwal')) {
+                    $table->string('snapshot_nama_jadwal', 191)->nullable()->after('shift');
+                }
+                if (!Schema::hasColumn($this->tableName, 'snapshot_tipe_hari')) {
+                    $table->string('snapshot_tipe_hari', 30)->nullable()->after('snapshot_nama_jadwal');
+                }
+                if (!Schema::hasColumn($this->tableName, 'snapshot_jam_masuk')) {
+                    $table->time('snapshot_jam_masuk')->nullable()->after('snapshot_tipe_hari');
+                }
+                if (!Schema::hasColumn($this->tableName, 'snapshot_jam_keluar')) {
+                    $table->time('snapshot_jam_keluar')->nullable()->after('snapshot_jam_masuk');
+                }
             });
         }
     }
@@ -39,8 +51,15 @@ class presensiabsensi extends Migration
     {
         if (Schema::hasTable($this->tableName)) {
             Schema::table($this->tableName, function (Blueprint $table) {
-                if (Schema::hasColumn($this->tableName, 'checkout_date')) {
-                    $table->dropColumn(['checkout_date']);
+                $dropCols = array_values(array_filter([
+                    'checkout_date',
+                    'snapshot_nama_jadwal',
+                    'snapshot_tipe_hari',
+                    'snapshot_jam_masuk',
+                    'snapshot_jam_keluar',
+                ], fn($col) => Schema::hasColumn($this->tableName, $col)));
+                if (!empty($dropCols)) {
+                    $table->dropColumn($dropCols);
                 }
             });
         }
