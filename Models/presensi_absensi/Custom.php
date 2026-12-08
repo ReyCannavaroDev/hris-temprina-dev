@@ -1772,7 +1772,8 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             : (request()->header('CF-Connecting-IP') ?: request()->ip());
 
         $deniedInfo = $kary_id ? $this->isClientIpDenied($kary_id, $clientIp) : false;
-        $distance = (!$deniedInfo && $kary_id) ? $this->distance($req->lat, $req->long, $kary_id) : false;
+        $hasCoordinates = is_numeric($req->lat) && is_numeric($req->long);
+        $distance = (!$deniedInfo && $kary_id && $hasCoordinates) ? $this->distance($req->lat, $req->long, $kary_id) : false;
         $ipLokasi = (!$deniedInfo && !$distance && $kary_id) ? $this->checkIpScope($kary_id, $clientIp) : false;
 
         if ($deniedInfo) {

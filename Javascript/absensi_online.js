@@ -239,7 +239,6 @@ async function recapture(){
   isImage.value = false
 }
 function getLocation() {
-  console.log(navigator.geolocation);
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(setPosition, showError);
   } else {
@@ -247,10 +246,13 @@ function getLocation() {
       icon: 'error',
       text: "Geolocation is not supported by this browser."
     });
+    return getDistance();
   }
 }
 
 function showError(error) {
+  coordsLocation.value = undefined;
+  form.address = '';
   switch (error.code) {
     case error.PERMISSION_DENIED:
       swal.fire({
@@ -277,6 +279,7 @@ function showError(error) {
       });
       break;
   }
+  return getDistance();
 }
 
 
@@ -317,6 +320,7 @@ onUnmounted(() => {
 // Fungsi setPosition dengan penyesuaian
 async function setPosition(position) {
   coordsLocation.value = position.coords;
+  const scopeCheck = getDistance(position.coords.latitude, position.coords.longitude);
   form.loadingAddress = true; // Mulai loading alamat
   try {
     const res = await fetch(
@@ -324,7 +328,6 @@ async function setPosition(position) {
     );
     const resultJson = await res?.json();
     form.address = resultJson?.display_name;
-    await getDistance(position.coords.latitude, position.coords.longitude);
   } catch (err) {
     swal.fire({
       icon: 'error',
@@ -333,6 +336,7 @@ async function setPosition(position) {
   } finally {
     form.loadingAddress = false; // Selesai loading alamat
   }
+  await scopeCheck;
 }
 
 // Watcher untuk memulai interval hanya jika token ada
@@ -352,8 +356,9 @@ watchEffect(() => {
 });
 
 async function getDistance(lat, long) {
+  const query = lat != null && long != null ? `?lat=${lat}&long=${long}` : '';
   try {
-    const res = await fetch(`${store.server.url_backend}/operation/presensi_absensi/distance_check?lat=${lat}&long=${long}`, {
+    const res = await fetch(`${store.server.url_backend}/operation/presensi_absensi/distance_check${query}`, {
       headers: {
         'Content-Type': 'Application/json',
         Authorization: `${store.user.token_type} ${store.user.token}`,
@@ -529,3 +534,4 @@ watchEffect(() => {
     console.log('Alamat telah diperbarui:', form.address);
   }
 });
+  
