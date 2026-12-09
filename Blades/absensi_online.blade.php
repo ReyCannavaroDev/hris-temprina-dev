@@ -57,6 +57,11 @@
           <td class="align-top pb-2">{{form.address}}</td>
         </tr>
         <tr>
+          <td class="align-top font-semibold">Latitude / Longitude</td>
+          <td class="px-2 align-top font-semibold">:</td>
+          <td class="align-top pb-2 tabular-nums">{{ coordsLocation ? `${coordsLocation.latitude}, ${coordsLocation.longitude}` : '-' }}</td>
+        </tr>
+        <tr>
           <td class="align-top font-semibold">IP Perangkat</td>
           <td class="px-2 align-top font-semibold">:</td>
           <td class="align-top pb-2">
@@ -81,6 +86,13 @@
         <tr>
           <td>&nbsp;</td>
           <td class="align-top pb-4">{{form.address}}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="align-top font-semibold">Latitude / Longitude :</td>
+        </tr>
+        <tr>
+          <td>&nbsp;</td>
+          <td class="align-top pb-4 tabular-nums">{{ coordsLocation ? `${coordsLocation.latitude}, ${coordsLocation.longitude}` : '-' }}</td>
         </tr>
         <tr>
           <td colspan="2" class="align-top font-semibold">IP Perangkat :</td>
