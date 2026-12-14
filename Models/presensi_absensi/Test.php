@@ -66,7 +66,11 @@ class presensiAbsensiTest extends TestCase
 		    "t_jadwal_kerja_d_n_id" => "bigint:optional",
 		    "t_jadwal_kerja_d_hari_n_id" => "bigint:optional",
 		    "jam_kerja_diakui" => "bigint:optional",
-		    "checkout_date" => "date:optional"
+		    "checkout_date" => "date:optional",
+		    "snapshot_nama_jadwal" => "string:191:optional",
+		    "snapshot_tipe_hari" => "string:30:optional",
+		    "snapshot_jam_masuk" => "time:optional",
+		    "snapshot_jam_keluar" => "time:optional"
 		];
 
         $this->call('POST', '/operation/presensi_absensi', $payload);

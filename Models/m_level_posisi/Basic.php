@@ -21,7 +21,7 @@ class m_level_posisi extends Model
     public $rules       = [];
     public $joins       = [];
     public $details     = [];
-    public $heirs       = ["m_tarif_perdin","m_tunj_kemahalan","m_approval_det","m_tunjangan_jabatan"];
+    public $heirs       = ["m_tarif_perdin","m_tunj_kemahalan","m_approval_det","m_tunjangan_jabatan","t_potensi"];
     public $detailsChild= [];
     public $detailsHeirs= [];
     public $unique      = [];

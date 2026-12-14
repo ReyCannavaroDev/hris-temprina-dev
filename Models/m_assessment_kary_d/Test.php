@@ -40,6 +40,7 @@ class mAssessmentKaryDTest extends TestCase
 		    "last_editor_id" => "integer:optional",
 		    "created_at" => "datetime:optional:autocreate",
 		    "updated_at" => "datetime:optional:autocreate",
+		    "target" => "decimal:optional",
 		    "m_assessment_kary_sub_d" => [
 		        [
 		            "id" => "bigint:optional:autocreate",

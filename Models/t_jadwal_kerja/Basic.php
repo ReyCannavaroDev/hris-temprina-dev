@@ -24,7 +24,7 @@ class t_jadwal_kerja extends Model
     public $rules       = [];
     public $joins       = ["m_comp.id=t_jadwal_kerja.m_comp_id","m_dir.id=t_jadwal_kerja.m_dir_id","m_divisi.id=t_jadwal_kerja.m_divisi_id","m_dept.id=t_jadwal_kerja.m_dept_id","m_general.id=t_jadwal_kerja.tipe_jam_kerja_id","default_users.id=t_jadwal_kerja.creator_id","default_users.id=t_jadwal_kerja.last_editor_id","m_subcomp.id=t_jadwal_kerja.m_subcomp_id"];
     public $details     = ["t_jadwal_kerja_det_hari"];
-    public $heirs       = ["m_kary","presensi_absensi","t_jadwal_kerja_det"];
+    public $heirs       = ["m_kary","t_jadwal_kerja_det","presensi_absensi"];
     public $detailsChild= ["t_jadwal_kerja_det"];
     public $detailsHeirs= ["presensi_absensi"];
     public $unique      = [];

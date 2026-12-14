@@ -21,9 +21,9 @@ class m_assessment_kary extends Model
     public $rules       = [];
     public $joins       = ["m_comp.id=m_assessment_kary.m_comp_id","m_subcomp.id=m_assessment_kary.m_subcomp_id","m_branch.id=m_assessment_kary.m_branch_id","m_divisi.id=m_assessment_kary.m_divisi_id","m_general.id=m_assessment_kary.type"];
     public $details     = ["m_assessment_kary_d"];
-    public $heirs       = ["t_assessment_kary"];
+    public $heirs       = ["t_assessment_kary","t_potensi"];
     public $detailsChild= ["m_assessment_kary_sub_d"];
-    public $detailsHeirs= [];
+    public $detailsHeirs= ["t_potensi_d"];
     public $unique      = [];
     public $required    = ["m_comp_id","deskripsi","type"];
     public $createable  = ["m_comp_id","m_subcomp_id","m_branch_id","m_divisi_id","deskripsi","type","is_active","creator_id","last_editor_id","created_at","updated_at","kategori"];
