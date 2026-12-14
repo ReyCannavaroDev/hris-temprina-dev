@@ -11,6 +11,12 @@ const userLocal = JSON.parse(localStorage.getItem('user') || '{}')
 const loggedInUser = computed(() => store.user?.data || userLocal?.data || {})
 const isUserOS = computed(() => !!loggedInUser.value?.m_os_id)
 const userOsId = computed(() => loggedInUser.value?.m_os_id || null)
+const isAdminUser = computed(() => {
+  if (isUserOS.value) return false
+  const u = loggedInUser.value || {}
+  const userType = String(u.user_type || '').trim().toLowerCase()
+  return userType === 'admin' || userType === 'superadmin' || u.username === 'developer'
+})
 
 // Cache PT Outsource map for landing column without join
 const osMap = reactive({})
@@ -156,18 +162,22 @@ const effectiveBranchId = computed(() => {
 const apiRespoMultiSelect = computed(() => {
   const conds = ['this.is_active=true']
 
-  const branchId = effectiveBranchId.value
-  const subcompId = effectiveSubcompId.value
-  const compId = effectiveCompId.value
+  // Admin internal dapat memilih responsibility lintas unit bisnis/cabang;
+  // non-admin tetap dibatasi ke scope cabang/respo efektifnya.
+  if (!isAdminUser.value) {
+    const branchId = effectiveBranchId.value
+    const subcompId = effectiveSubcompId.value
+    const compId = effectiveCompId.value
 
-  if (compId) {
-    conds.push(`this.m_comp_id=${compId}`)
-  }
-  if (subcompId) {
-    conds.push(`(this.m_subcomp_id=${subcompId} or this.m_subcomp_id is null)`)
-  }
-  if (branchId) {
-    conds.push(`(this.m_branch_id=${branchId} or this.m_branch_id is null)`)
+    if (compId) {
+      conds.push(`this.m_comp_id=${compId}`)
+    }
+    if (subcompId) {
+      conds.push(`(this.m_subcomp_id=${subcompId} or this.m_subcomp_id is null)`)
+    }
+    if (branchId) {
+      conds.push(`(this.m_branch_id=${branchId} or this.m_branch_id is null)`)
+    }
   }
 
   const whereClause = conds.join(' and ')
