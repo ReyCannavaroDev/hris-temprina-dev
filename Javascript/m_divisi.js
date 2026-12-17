@@ -206,6 +206,16 @@ function onBack() {
 
 
 async function onSave() {
+  formErrors.value = {};
+  if (!values.name) {
+    formErrors.value = { name: ['Divisi wajib dipilih'] };
+    isBadForm.value = true;
+    swal.fire({
+      icon: 'warning',
+      text: 'Divisi wajib dipilih'
+    });
+    return;
+  }
   //values.tags = JSON.stringify(values.tags)
     if(values.tempNomor){
       console.log(parseInt(values.tempNomor))

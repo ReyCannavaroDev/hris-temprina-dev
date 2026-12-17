@@ -160,7 +160,7 @@
                 simplest:true,
                 where: `this.group ='MASTER_DIVISI' AND this.is_active = true`,
               }
-          }" placeholder="Pilih Divisi" label="Divisi" :check="false" />
+          }" placeholder="Pilih Divisi" label="Divisi" :check="true" />
     </div>
 
     <!-- <div class="relative">

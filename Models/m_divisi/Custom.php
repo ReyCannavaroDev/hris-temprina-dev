@@ -13,6 +13,45 @@ class m_divisi extends \App\Models\BasicModels\m_divisi
 
     public $createAdditionalData = ["creator_id" => "auth:id"];
     public $updateAdditionalData = ["last_editor_id" => "auth:id"];
+    public $required = ["m_branch_id", "name"];
+
+    private function validateDivisiRequired(array $arrayData): ?array
+    {
+        if (empty($arrayData['name'])) {
+            return ['name' => ['Divisi wajib dipilih']];
+        }
+        return null;
+    }
+
+    public function createBefore($model, $arrayData, $metaData, $id = null)
+    {
+        if ($errors = $this->validateDivisiRequired($arrayData)) {
+            return [
+                'model'  => $model,
+                'data'   => $arrayData,
+                'errors' => $errors,
+            ];
+        }
+        return [
+            'model' => $model,
+            'data'  => $arrayData,
+        ];
+    }
+
+    public function updateBefore($model, $arrayData, $metaData, $id = null)
+    {
+        if ($errors = $this->validateDivisiRequired($arrayData)) {
+            return [
+                'model'  => $model,
+                'data'   => $arrayData,
+                'errors' => $errors,
+            ];
+        }
+        return [
+            'model' => $model,
+            'data'  => $arrayData,
+        ];
+    }
 
 
     public function transformRowData( array $row )
