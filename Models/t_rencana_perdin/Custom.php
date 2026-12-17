@@ -212,6 +212,13 @@ class t_rencana_perdin extends \App\Models\BasicModels\t_rencana_perdin
     public function custom_send_approval()
     {
         $target_id = req("target_id");
+        if (filter_var(req("require_target"), FILTER_VALIDATE_BOOLEAN) && empty($target_id)) {
+            return $this->helper->customResponse(
+                "Target Approval wajib dipilih",
+                422,
+                ["errors" => ["target_id" => ["Target Approval wajib dipilih"]]]
+            );
+        }
         $user_target = $target_id ? \App\Models\BasicModels\default_users::where('m_kary_id', $target_id)->first()?->id : null;
 
         if (!$user_target) {
