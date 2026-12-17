@@ -312,6 +312,20 @@ const landing = reactive({
       authorization: `${store.user.token_type} ${store.user.token}`
     },
     params: {
+      scopes: 'respo',
+      ...(() => {
+        try {
+          const raw = localStorage.getItem('respo')
+          if (!raw) return {}
+          const r = JSON.parse(raw)
+          return {
+            ...(r.m_subcomp_id ? { m_subcomp_id: r.m_subcomp_id } : {}),
+            ...(r.m_branch_id ? { m_branch_id: r.m_branch_id } : {})
+          }
+        } catch (e) {
+          return {}
+        }
+      })(),
       join:true,
       simplest: true,
       searchfield: 'this.nomor, this.nominal, m_kary.nama_lengkap'

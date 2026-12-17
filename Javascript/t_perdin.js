@@ -331,6 +331,29 @@ const landing = reactive({
     },
     params: computed(() => ({
       scopes: 'landing',
+      ...(() => {
+        try {
+          const raw = localStorage.getItem('respo')
+          if (!raw) return {}
+          const r = JSON.parse(raw)
+          const parseVal = (v) => {
+            if (Array.isArray(v)) return v[0] ?? null
+            if (typeof v === 'string' && v.startsWith('[')) {
+              const arr = JSON.parse(v)
+              return Array.isArray(arr) ? (arr[0] ?? null) : v
+            }
+            return v ?? null
+          }
+          const subcompId = parseVal(r.m_subcomp_id)
+          const branchId = parseVal(r.m_branch_id)
+          return {
+            ...(subcompId ? { m_subcomp_id: subcompId } : {}),
+            ...(branchId ? { m_branch_id: branchId } : {})
+          }
+        } catch (e) {
+          return {}
+        }
+      })(),
       ...(statusFilter.value ? { where: statusFilter.value } : {}),
       simplest: true,
       searchfield: 'this.id, m_kary.nama_lengkap, this.tugas, this.tempat_tujuan, this.date_from, this.date_to, this.tanggal_surat_tugas, this.tanggal_rencana_biaya'
