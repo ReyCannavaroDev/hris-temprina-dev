@@ -7,7 +7,15 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Middleware
 {
-    public function handle( Request $request, Closure $next ) 
+    public function handle( Request $request, Closure $next )
+    {
+        // log aktivitas (POST/PUT/PATCH/DELETE) -> default_activity_logs; gagal log tidak mengganggu request
+        return ActivityLog::handle($request, function ($req) use ($next) {
+            return $this->handleProject($req, $next);
+        });
+    }
+
+    private function handleProject( Request $request, Closure $next )
     {
         @$modelName = $request->route()[2]['modelname'];
         if(!$modelName) return $next($request);
