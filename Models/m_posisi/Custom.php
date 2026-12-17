@@ -12,7 +12,7 @@ class m_posisi extends \App\Models\BasicModels\m_posisi
         $this->joins = [
             "default_users.id=m_posisi.creator_id",
             "default_users.id=m_posisi.last_editor_id",
-            "m_divisi.id=m_posisi.m_divisi_id"
+            "m_general.id=m_posisi.m_divisi_id"
         ];
     }
 
@@ -169,8 +169,8 @@ class m_posisi extends \App\Models\BasicModels\m_posisi
                 "m_posisi.*",
                 "lp.level_name",
                 "lp.sequence",
-                \DB::raw("COALESCE(m_gen.value, d.name_old, gen_direct.value, CAST(d.name AS text), '') as value"),
-                \DB::raw("COALESCE(m_gen.value, d.name_old, gen_direct.value, CAST(d.name AS text), '') as divisi_name")
+                \DB::raw("COALESCE(gen_direct.value, m_gen.value, d.name_old, CAST(d.name AS text), '') as value"),
+                \DB::raw("COALESCE(gen_direct.value, m_gen.value, d.name_old, CAST(d.name AS text), '') as divisi_name")
             );
 
         // Filter Kolom Nama Jabatan (mendukung filter_name, name, filter_nama, nama)
@@ -201,6 +201,7 @@ class m_posisi extends \App\Models\BasicModels\m_posisi
             $keyword = trim($req->search);
             $query->where(function ($q) use ($keyword) {
                 $q->where("m_posisi.name", "ILIKE", "%{$keyword}%")
+                  ->orWhere("gen_direct.value", "ILIKE", "%{$keyword}%")
                   ->orWhere("m_gen.value", "ILIKE", "%{$keyword}%")
                   ->orWhere("lp.level_name", "ILIKE", "%{$keyword}%")
                   ->orWhere("d.name_old", "ILIKE", "%{$keyword}%");
@@ -213,23 +214,38 @@ class m_posisi extends \App\Models\BasicModels\m_posisi
     public function transformRowData(array $row)
     {
         if (!empty($row['m_divisi_id'])) {
-            $div = \DB::table('m_divisi')->where('id', $row['m_divisi_id'])->first();
-            if ($div) {
-                $divName = null;
-                $gen = \DB::table('m_general')
-                    ->whereRaw('CAST(id AS text) = ?', [strval($div->name)])
-                    ->where(function($w) {
-                        $w->where('group', 'MASTER_DIVISI')
-                          ->orWhere('group', 'DIVISI');
-                    })
-                    ->first();
-                if ($gen && !empty($gen->value)) {
-                    $divName = $gen->value;
-                } elseif (!empty($div->name_old)) {
-                    $divName = $div->name_old;
-                } else {
-                    $divName = $div->name;
+            $divName = null;
+            $genDirect = \DB::table('m_general')
+                ->where('id', $row['m_divisi_id'])
+                ->where(function ($w) {
+                    $w->where('group', 'MASTER_DIVISI')
+                      ->orWhere('group', 'DIVISI');
+                })
+                ->first();
+
+            if ($genDirect && !empty($genDirect->value)) {
+                $divName = $genDirect->value;
+            } else {
+                $div = \DB::table('m_divisi')->where('id', $row['m_divisi_id'])->first();
+                if ($div) {
+                    $gen = \DB::table('m_general')
+                        ->whereRaw('CAST(id AS text) = ?', [strval($div->name)])
+                        ->where(function ($w) {
+                            $w->where('group', 'MASTER_DIVISI')
+                              ->orWhere('group', 'DIVISI');
+                        })
+                        ->first();
+                    if ($gen && !empty($gen->value)) {
+                        $divName = $gen->value;
+                    } elseif (!empty($div->name_old)) {
+                        $divName = $div->name_old;
+                    } else {
+                        $divName = $div->name;
+                    }
                 }
+            }
+
+            if (!empty($divName)) {
                 $row['divisi_name'] = $divName;
                 $row['m_divisi.name'] = $divName;
                 $row['value'] = $divName;

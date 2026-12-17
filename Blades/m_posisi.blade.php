@@ -60,15 +60,11 @@
             values.level = 0
           }" :errorText="formErrors.m_divisi_id?'failed':''" :hints="formErrors.m_divisi_id" valueField="id"
         displayField="value" :api="{          
-              url: `${store.server.url_backend}/operation/m_divisi`,
+              url: `${store.server.url_backend}/operation/m_general`,
               headers: { 'Content-Type': 'Application/json', Authorization: `${store.user.token_type} ${store.user.token}`},
               params: {
-                scopes: 'Name',
-                distinct: true,
-                order_by: 'name.value',
-                order_type: 'ASC',
-                where: `this.is_active = true`,
-                paginate: 200
+                simplest:true,
+                where: `this.group ='MASTER_DIVISI' AND this.is_active = true`
               }
           }" placeholder="Pilih Divisi" label="Divisi" :check="false" />
     </div>
