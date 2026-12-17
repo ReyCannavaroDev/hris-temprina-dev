@@ -835,5 +835,105 @@ onActivated(() => {
   }
 })
 
+async function downloadTemplateGaji() {
+  try {
+    isRequesting.value = true
+    const headers = { Authorization: `${store.user.token_type} ${store.user.token}` }
+    let res = await fetch(`${store.server.url_backend}/operation${endpointApi}/download_template`, { headers }).catch(() => null)
+    if (!res || !res.ok) {
+      res = await fetch(`${store.server.url_backend}/public${endpointApi}/download_template`).catch(() => null)
+    }
+    if (res && res.ok) {
+      const blob = await res.blob()
+      const disposition = res.headers.get('content-disposition') || ''
+      const match = disposition.match(/filename="?([^"]+)"?/i)
+      const filename = match ? match[1] : 'Format_Import_Master_Gaji.xlsx'
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+      return
+    }
+  } catch (e) {
+  } finally {
+    isRequesting.value = false
+  }
+
+  const csvHeaders = [
+    'NIK / Kode Karyawan', 'Nama Karyawan', 'Tanggal Mulai (YYYY-MM-DD)',
+    'Gaji Pokok', 'Tunjangan Jabatan', 'Tunjangan Fungsional', 'Tunjangan Transport',
+    'Tunjangan Produktifitas', 'Tunjangan Posisi', 'Tunjangan Kemahalan',
+    'Cek Absensi (YA/TIDAK)', 'Cek Terlambat (YA/TIDAK)', 'Keterangan'
+  ]
+  const today = new Date().toISOString().slice(0, 10)
+  const sample = ['3515010101990001', 'Contoh Karyawan', today, 3500000, 250000, 0, 150000, 0, 0, 0, 'YA', 'YA', 'Import gaji pokok']
+  const csvContent = '\uFEFF' + [csvHeaders.join(','), sample.join(',')].join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'Format_Import_Master_Gaji.csv'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+function triggerUploadGajiExcel() {
+  const fileInput = document.createElement('input')
+  fileInput.type = 'file'
+  fileInput.accept = '.xlsx,.xls,.csv'
+  fileInput.style.display = 'none'
+  fileInput.addEventListener('change', handleUploadGajiExcel)
+  fileInput.click()
+}
+
+async function handleUploadGajiExcel(event) {
+  const file = event.target?.files?.[0]
+  if (!file) return
+
+  const ext = (file.name.split('.').pop() || '').toLowerCase()
+  if (!['xlsx', 'xls', 'csv'].includes(ext)) {
+    swal.fire({ icon: 'error', text: 'Format file harus .xlsx, .xls, atau .csv.' })
+    return
+  }
+
+  try {
+    isRequesting.value = true
+    const formData = new FormData()
+    formData.append('file', file)
+    try {
+      const r = JSON.parse(localStorage.getItem('respo') || '{}')
+      if (r.id || r.m_respo_id) formData.append('respo_id', r.id ?? r.m_respo_id)
+      const bId = Array.isArray(r.m_branch_id) ? r.m_branch_id[0] : r.m_branch_id
+      if (bId) formData.append('branch_id', bId)
+    } catch (e) {}
+
+    const res = await fetch(`${store.server.url_backend}/operation${endpointApi}/upload_excel`, {
+      method: 'POST',
+      headers: { Authorization: `${store.user.token_type} ${store.user.token}` },
+      body: formData
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const detail = Array.isArray(json.errors) && json.errors.length
+        ? json.errors.slice(0, 10).join('<br>')
+        : (json.message || 'Gagal mengunggah file Excel.')
+      swal.fire({ icon: 'error', title: 'Gagal Import', html: detail })
+      return
+    }
+    swal.fire({ icon: 'success', text: json.message || 'Berhasil mengimpor data gaji.' })
+    apiTable.value?.reload()
+  } catch (err) {
+    swal.fire({ icon: 'error', text: err?.message || 'Gagal mengunggah file Excel.' })
+  } finally {
+    isRequesting.value = false
+  }
+}
+
 //  @endif -------------------------------------------------END
 watchEffect(() => store.commit('set', ['isRequesting', isRequesting.value]))

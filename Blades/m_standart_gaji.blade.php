@@ -10,11 +10,21 @@
         <button @click="filterShowData(false,2)" :class="activeBtn === 2?'bg-red-600 text-white hover:bg-red-400':'border border-red-600 text-red-600 bg-white  hover:bg-red-600 hover:text-white'" class="duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2">Inactive</button>
       </div>
     </div>
-    <div v-show="currentMenu?.can_create">
-      <RouterLink :to="$route.path+'/create?'+(Date.parse(new Date()))"
-        class="border border-blue-600 text-blue-600 bg-white  hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2">
-        Create New
-      </RouterLink>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" @click="downloadTemplateGaji"
+        class="cursor-pointer border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 flex items-center gap-1">
+        <icon fa="download" size="sm" /> Download Template
+      </button>
+      <button v-show="currentMenu?.can_create" type="button" @click="triggerUploadGajiExcel"
+        class="cursor-pointer border border-green-600 text-green-600 bg-white hover:bg-green-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2 flex items-center gap-1">
+        <icon fa="upload" size="sm" /> Upload Data
+      </button>
+      <div v-show="currentMenu?.can_create">
+        <RouterLink :to="$route.path+'/create?'+(Date.parse(new Date()))"
+          class="border border-blue-600 text-blue-600 bg-white  hover:bg-blue-600 hover:text-white duration-300 transform hover:-translate-y-0.5 rounded-md py-1 px-2">
+          Create New
+        </RouterLink>
+      </div>
     </div>
   </div>
   <hr>
