@@ -23,6 +23,49 @@ class m_posisi extends \App\Models\BasicModels\m_posisi
     //public $createAdditionalData = ["creator_id"=>"auth:id"];
     //public $updateAdditionalData = ["last_editor_id"=>"auth:id"];
 
+    public function onRetrieved($model)
+    {
+        if (!empty($model->m_divisi_id)) {
+            $existsInGeneral = \DB::table('m_general')
+                ->where('id', $model->m_divisi_id)
+                ->whereIn('group', ['MASTER_DIVISI', 'DIVISI'])
+                ->exists();
+
+            if (!$existsInGeneral) {
+                $div = \DB::table('m_divisi')->where('id', $model->m_divisi_id)->first();
+                if ($div) {
+                    $resolvedGenId = null;
+                    if (!empty($div->name) && is_numeric($div->name)) {
+                        $genById = \DB::table('m_general')
+                            ->where('id', (int) $div->name)
+                            ->whereIn('group', ['MASTER_DIVISI', 'DIVISI'])
+                            ->value('id');
+                        if ($genById) {
+                            $resolvedGenId = (int) $genById;
+                        }
+                    }
+
+                    if (!$resolvedGenId) {
+                        $fallbackText = trim((string) (!empty($div->name_old) ? $div->name_old : ($div->name ?? '')));
+                        if ($fallbackText !== '' && !is_numeric($fallbackText)) {
+                            $genByName = \DB::table('m_general')
+                                ->whereIn('group', ['MASTER_DIVISI', 'DIVISI'])
+                                ->whereRaw('LOWER(TRIM(value)) = ?', [strtolower($fallbackText)])
+                                ->value('id');
+                            if ($genByName) {
+                                $resolvedGenId = (int) $genByName;
+                            }
+                        }
+                    }
+
+                    if ($resolvedGenId) {
+                        $model->m_divisi_id = $resolvedGenId;
+                    }
+                }
+            }
+        }
+    }
+
     public function createBefore($model, $arrayData, $metaData, $id = null)
     {
         $name = trim($arrayData['name'] ?? '');
