@@ -174,13 +174,21 @@ function openDetail(i) {
 
 onBeforeMount(async () => {
 
-  // if (localStorage.getItem('respo')) {
-  //   const respoValues = await JSON.parse(localStorage.getItem('respo'))
-  //   console.log('ini respo', respoValues)
-  //   // values.comp_id = respoValues.m_comp_id
-  //   values.sbu = respoValues.m_subcomp_id
-  //   values.m_branch_id = respoValues.m_branch_id
-  // }
+  if (localStorage.getItem('respo')) {
+    try {
+      const respoValues = JSON.parse(localStorage.getItem('respo'))
+      const parseVal = (v) => {
+        if (Array.isArray(v)) return v[0] ?? null
+        if (typeof v === 'string' && v.startsWith('[')) {
+          const arr = JSON.parse(v)
+          return Array.isArray(arr) ? (arr[0] ?? null) : v
+        }
+        return v ?? null
+      }
+      if (!values.sbu) values.sbu = parseVal(respoValues.m_subcomp_id)
+      if (!values.m_branch_id) values.m_branch_id = parseVal(respoValues.m_branch_id)
+    } catch (e) {}
+  }
 
   if (isRead && currentMenu?.can_read) {
     //  READ DATA
@@ -398,7 +406,20 @@ const landing = reactive({
       simplest: true,
       scopes: "getos",
       searchfield: 'this.id, this.nomor, m_kary.nik, m_kary.nama_lengkap, m_kary_dir.name, m_kary_divisi.name, m_kary_dept.nama, this.periode, periode.value, this.netto',
-      ...(store.user.data?.m_os_id ? { m_os_id: store.user.data.m_os_id } : {})
+      ...(store.user.data?.m_os_id ? { m_os_id: store.user.data.m_os_id } : {}),
+      ...(() => {
+        try {
+          const raw = localStorage.getItem('respo')
+          if (!raw) return {}
+          const r = JSON.parse(raw)
+          return {
+            ...(r.m_subcomp_id ? { m_subcomp_id: r.m_subcomp_id } : {}),
+            ...(r.m_branch_id ? { m_branch_id: r.m_branch_id } : {})
+          }
+        } catch (e) {
+          return {}
+        }
+      })()
     },
     onsuccess(response) {
       response.page = response.current_page

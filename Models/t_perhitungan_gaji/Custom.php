@@ -2093,6 +2093,12 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
         // $status_borongan = m_general::where('group', "STATUS KARYAWAN OUTSOURCE")->where("value", 'BORONGAN')->pluck('id')->toArray();
         $status_borongan = m_general::where('group', "STATUS KARYAWAN OUTSOURCE")->pluck('id')->toArray();
 
+        $authUser = auth()->user();
+        $userOsId = $authUser->m_os_id ?? null;
+        if (!$userOsId && $authUser && !empty($authUser->m_kary_id)) {
+            $userOsId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
+        }
+
         // dd($status_borongan);
         $kary = m_kary::selectRaw(
                 "m_kary.*, m_divisi.name divisi, divisi_name.value as divisi_name"
@@ -2103,6 +2109,9 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
             //->join("m_general", "m_general.id", "m_kary.periode_gaji_id")
             ->where("m_kary.is_active", true)
             ->whereIn("m_kary.status_kary_id", $status_borongan)
+            ->when(!empty($userOsId), function ($q) use ($userOsId) {
+                $q->where('m_kary.m_company_outsourcing_id', $userOsId);
+            })
             ;
 
         // dd($kary->get());
@@ -2482,6 +2491,12 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
             $osId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
         }
 
+        $bersih = function ($v) {
+            return (empty($v) || in_array($v, ['null', 'undefined', '[object Object]'], true)) ? null : $v;
+        };
+        $m_subcomp_id = $bersih(request('m_subcomp_id'));
+        $m_branch_id  = $bersih(request('m_branch_id'));
+
         return $model->where(function ($q) use ($status_harian) {
                         $q->whereNotNull('m_kary.m_company_outsourcing_id');
                         if (!empty($status_harian)) {
@@ -2497,6 +2512,16 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
                             $sub->where('m_kary.m_company_outsourcing_id', $osId)
                                 ->orWhereNull('m_kary.m_company_outsourcing_id');
                         });
+                    })
+                    ->when($m_subcomp_id, function ($q) use ($m_subcomp_id) {
+                        is_array($m_subcomp_id)
+                            ? $q->whereIn('m_kary.m_subcomp_id', $m_subcomp_id)
+                            : $q->where('m_kary.m_subcomp_id', $m_subcomp_id);
+                    })
+                    ->when($m_branch_id, function ($q) use ($m_branch_id) {
+                        is_array($m_branch_id)
+                            ? $q->whereIn('m_kary.m_branch_id', $m_branch_id)
+                            : $q->where('m_kary.m_branch_id', $m_branch_id);
                     })
                     ->leftJoin('m_divisi', 't_perhitungan_gaji.m_kary_divisi_id', 'm_divisi.id')
                     ->leftJoin('m_general', 'm_divisi.name', 'm_general.id')
@@ -2515,6 +2540,12 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
             $osId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
         }
 
+        $bersih = function ($v) {
+            return (empty($v) || in_array($v, ['null', 'undefined', '[object Object]'], true)) ? null : $v;
+        };
+        $m_subcomp_id = $bersih(request('m_subcomp_id'));
+        $m_branch_id  = $bersih(request('m_branch_id'));
+
         return $model->whereIn('m_kary.status_kary_id', $status_os)
                     ->where('deskripsi', 'BORONGAN')
                     ->when(!empty($osId), function ($q) use ($osId) {
@@ -2522,6 +2553,16 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
                             $sub->where('m_kary.m_company_outsourcing_id', $osId)
                                 ->orWhereNull('m_kary.m_company_outsourcing_id');
                         });
+                    })
+                    ->when($m_subcomp_id, function ($q) use ($m_subcomp_id) {
+                        is_array($m_subcomp_id)
+                            ? $q->whereIn('m_kary.m_subcomp_id', $m_subcomp_id)
+                            : $q->where('m_kary.m_subcomp_id', $m_subcomp_id);
+                    })
+                    ->when($m_branch_id, function ($q) use ($m_branch_id) {
+                        is_array($m_branch_id)
+                            ? $q->whereIn('m_kary.m_branch_id', $m_branch_id)
+                            : $q->where('m_kary.m_branch_id', $m_branch_id);
                     })
                     ->leftJoin('m_divisi', 't_perhitungan_gaji.m_kary_divisi_id', 'm_divisi.id')
                     ->leftJoin('m_general', 'm_divisi.name', 'm_general.id')
