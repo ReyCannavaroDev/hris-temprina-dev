@@ -12,24 +12,6 @@ class m_standart_gaji_harian extends \App\Models\BasicModels\m_standart_gaji_har
         $this->helper = getCore("Helper");
     }
 
-    // Paksa hilangkan filter otomatis dari core system agar data tampil
-    protected static function booted()
-    {
-        parent::booted();
-        static::addGlobalScope('bypass_security', function (\Illuminate\Database\Eloquent\Builder $builder) {
-            $query = $builder->getQuery();
-            if (isset($query->wheres)) {
-                foreach ($query->wheres as $key => $where) {
-                    $targetStr = isset($where['column']) ? $where['column'] : (isset($where['sql']) ? $where['sql'] : '');
-                    if (strpos($targetStr, 'm_kary.m_subcomp_id') !== false || strpos($targetStr, 'm_kary.m_branch_id') !== false) {
-                        unset($query->wheres[$key]);
-                    }
-                }
-                $query->wheres = array_values($query->wheres);
-            }
-        });
-    }
-
     public $fillable = [
         "kode", "m_kary_id", "start_date", "m_zona_id", "m_posisi_id", 
         "grading_id", "gaji_pokok", "check_late", "desc", "is_active", 
@@ -230,6 +212,12 @@ class m_standart_gaji_harian extends \App\Models\BasicModels\m_standart_gaji_har
             $osId = \DB::table('m_kary')->where('id', $authUser->m_kary_id)->value('m_company_outsourcing_id');
         }
 
+        $bersih = function ($v) {
+            return (empty($v) || in_array($v, ['null', 'undefined', '[object Object]'], true)) ? null : $v;
+        };
+        $m_subcomp_id = $bersih(request('m_subcomp_id'));
+        $m_branch_id  = $bersih(request('m_branch_id'));
+
         return $model
             ->where(function ($q) use ($statusOs) {
                 $q->whereNotNull('m_kary.m_company_outsourcing_id');
@@ -239,6 +227,16 @@ class m_standart_gaji_harian extends \App\Models\BasicModels\m_standart_gaji_har
             })
             ->when(!empty($osId), function ($q) use ($osId) {
                 $q->where('m_kary.m_company_outsourcing_id', $osId);
+            })
+            ->when($m_subcomp_id, function ($q) use ($m_subcomp_id) {
+                is_array($m_subcomp_id)
+                    ? $q->whereIn('m_kary.m_subcomp_id', $m_subcomp_id)
+                    : $q->where('m_kary.m_subcomp_id', $m_subcomp_id);
+            })
+            ->when($m_branch_id, function ($q) use ($m_branch_id) {
+                is_array($m_branch_id)
+                    ? $q->whereIn('m_kary.m_branch_id', $m_branch_id)
+                    : $q->where('m_kary.m_branch_id', $m_branch_id);
             });
     }
 }

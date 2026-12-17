@@ -121,19 +121,21 @@ let isDataFetched = false;
 const apiKary = computed(() => {
   const params = {
     kary_id: store.user.data?.m_kary_id ?? 0,
-    scopes:"os",
+    scopes: 'os,respo',
     join: true,
     transform: true,
   }
 
   const where = []
 
-  if (values.subcomp_id != null) {
-    where.push(`m_subcomp_id = ${values.subcomp_id}`)
+  if (values.m_subcomp_id != null) {
+    params.m_subcomp_id = values.m_subcomp_id
+    where.push(`this.m_subcomp_id = ${values.m_subcomp_id}`)
   }
 
-  if (values.branch_id != null) {
-    where.push(`m_branch_id = ${values.branch_id}`)
+  if (values.m_branch_id != null) {
+    params.m_branch_id = values.m_branch_id
+    where.push(`this.m_branch_id = ${values.m_branch_id}`)
   }
 
   if (where.length) {
@@ -524,6 +526,8 @@ const onSendApproval = async () => {
   }
 }
 
+const statusFilter = ref(null)
+
 function filterShowData(params, noBtn) {
   if (activeBtn.value === noBtn) {
     activeBtn.value = null
@@ -532,12 +536,11 @@ function filterShowData(params, noBtn) {
   }
 
   if (activeBtn.value == null) {
-    // clear params filter
-    landing.api.params.where = null
+    statusFilter.value = null
   } else if (params) {
-    landing.api.params.where = `this.is_active=true`
+    statusFilter.value = `this.is_active=true`
   } else {
-    landing.api.params.where = `this.is_active=false`
+    statusFilter.value = `this.is_active=false`
   }
 
   apiTable.value.reload()
@@ -640,11 +643,17 @@ const landing = reactive({
       const where = []
 
       if (data.subcomp_id != null) {
-        where.push(`m_kary.m_subcomp_id  = ${data.subcomp_id}`)
+        params.m_subcomp_id = data.subcomp_id
+        where.push(`m_kary.m_subcomp_id = ${data.subcomp_id}`)
       }
 
       if (data.branch_id != null) {
+        params.m_branch_id = data.branch_id
         where.push(`m_kary.m_branch_id = ${data.branch_id}`)
+      }
+
+      if (statusFilter.value) {
+        where.push(statusFilter.value)
       }
 
       if (where.length) {
