@@ -587,9 +587,19 @@ function onProcess(typePar) {
 }
 
 async function onApproval() {
+  if (!values.target_id) {
+    formErrors.value = { ...formErrors.value, target_id: ['Target Approval wajib dipilih'] }
+    isBadForm.value = true
+    swal.fire({
+      icon: 'warning',
+      text: 'Target Approval wajib dipilih sebelum Send Approval'
+    })
+    return
+  }
   const payload = {
     id: parseInt(route.params.id),
-    target_id: values.target_id
+    target_id: values.target_id,
+    require_target: true
   }
   try {
     const dataURL = `${store.server.url_backend}/operation${endpointApi}/send_approval`
@@ -637,20 +647,55 @@ function closeModal(i) {
 }
 
 async function loadLog(id) {
-  const targetId = id || initialValues.id || values.id
-  const url = `${store.server.url_backend}/operation${endpointApi}/app_log?id=${targetId}`
-  const res = await fetch(url, {
-    headers: {
-      'Content-Type': 'Application/json',
-      Authorization: `${store.user.token_type} ${store.user.token}`
-    },
-  })
-  if (!res.ok) throw new Error("Failed when trying to read data")
-  const result = await res.json()
-  dataLog.items = result
+  try {
+    const targetId = id || initialValues.id || values.id || route.params.id
+    const url = `${store.server.url_backend}/operation${endpointApi}/app_log?id=${targetId}`
+    const res = await fetch(url, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      },
+    })
+    if (!res.ok) throw new Error("Failed when trying to read data")
+    const result = await res.json()
+    dataLog.items = Array.isArray(result) ? result : (result?.data ?? [])
+  } catch (err) {
+    console.error('Error loadLog:', err)
+    dataLog.items = []
+  }
 }
 
 //  @else----------------------- LANDING
+
+function openModal(id) {
+  dataLog.items = []
+  modalOpen.value = true
+  loadLog(id)
+}
+
+function closeModal(i) {
+  dataLog.items = []
+  modalOpen.value = false
+}
+
+async function loadLog(id) {
+  try {
+    const targetId = id || initialValues?.id || values?.id
+    const url = `${store.server.url_backend}/operation${endpointApi}/app_log?id=${targetId}`
+    const res = await fetch(url, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      },
+    })
+    if (!res.ok) throw new Error("Failed when trying to read data")
+    const result = await res.json()
+    dataLog.items = Array.isArray(result) ? result : (result?.data ?? [])
+  } catch (err) {
+    console.error('Error loadLog:', err)
+    dataLog.items = []
+  }
+}
 
 function openCreatePopUp(id) {
   modalOpenCreate.value = true

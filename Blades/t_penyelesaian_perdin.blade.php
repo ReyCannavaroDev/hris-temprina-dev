@@ -428,7 +428,7 @@
                 scopes: 'higherlevel',
                 t_m_kary_id: values.m_kary_id ? values.m_kary_id : null,
               }
-          }" placeholder="Pilih Target Approval" label="Target Approval" fa-icon="" :check="false" />
+          }" placeholder="Pilih Target Approval" label="Target Approval" fa-icon="" :check="true" />
 
     </div>
 
@@ -592,7 +592,7 @@
               <td class=" px-2 py-1">
                 <button
                   v-show="route.query.is_approval || values.status?.toUpperCase() !== 'APPROVED'"
-                    @click="openModal(values?.trx?.id ?? 0)"
+                    @click="openModal(values?.id ?? route.params.id)"
                     class="hover:text-blue-500">
                     <icon fa="table" size="sm"/>
                     Log Approval
@@ -764,7 +764,7 @@
               <td class=" px-2 py-1">
                 <button
                   v-show="route.query.is_approval || values.status?.toUpperCase() !== 'APPROVED'"
-                    @click="openModal(values?.trx?.id ?? 0)"
+                    @click="openModal(values?.id ?? route.params.id)"
                     class="hover:text-blue-500">
                     <icon fa="table" size="sm"/>
                     Log Approval
@@ -824,13 +824,66 @@
         Simpan
       </button>
     <button
-        class="bg-green-600 text-white font-semibold hover:bg-green-500 transition-transform duration-300 transform hover:-translate-y-0.5 rounded-md p-2"
+        class="bg-green-600 text-white font-semibold hover:bg-green-500 transition-transform duration-300 transform hover:-translate-y-0.5 rounded-md p-2 disabled:opacity-50 disabled:cursor-not-allowed"
         v-show="route.query.action?.toLowerCase() === 'verifikasi'"
+        :disabled="!values.target_id || isRequesting"
         @click="onApproval"
       >
         <icon fa="location-arrow" />
         Send Approval
       </button>
+  </div>
+
+  <div v-show="modalOpen" class="fixed inset-0 flex items-center justify-center z-50">
+    <div class="modal-overlay fixed inset-0 bg-black opacity-50"></div>
+    <div class="modal-container bg-white  w-[70%] mx-auto rounded shadow-lg z-50 overflow-y-auto">
+      <div class="modal-content py-4 text-left px-6">
+        <div class="modal-header flex items-center justify-between flex-wrap">
+          <div class="flex items-center">
+            <h3 class="text-xl font-semibold ml-2">Log Approval
+              <span v-if="!dataLog?.items?.length" class="!text-red-600"> | Belum ada log approval</span>
+            </h3>
+          </div>
+        </div>
+
+        <div v-if="dataLog?.items?.length" class="modal-body">
+          <table class="w-[100%] my-3 border">
+            <thead>
+              <tr class="border">
+                <td class="border px-2 py-1 font-medium ">Urutan</td>
+                <td class="border px-2 py-1 font-medium ">Nomor Transaksi</td>
+                <td class="border px-2 py-1 font-medium ">Tipe Aksi</td>
+                <td class="border px-2 py-1 font-medium ">Target</td>
+                <td class="border px-2 py-1 font-medium ">Tanggal Aksi </td>
+                <td class="border px-2 py-1 font-medium ">User Aksi</td>
+                <td class="border px-2 py-1 font-medium ">Catatan</td>
+              </tr>
+            </thead>
+            <tr class="border" v-for="d,i in dataLog?.items" :key="i">
+              <td class="border px-2 py-1">{{ i+1 }}</td>
+              <td class="border px-2 py-1">{{ d.trx_nomor ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_type ?? '-' }}</td>
+              <td class="border px-2 py-1">
+                {{
+                Array.isArray(d.target_approval)
+                ? d.target_approval[0] ?? '-'
+                : d.target_approval ?? '-'
+                }}
+              </td>
+              <td class="border px-2 py-1">{{ d.action_at ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_user ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_note ?? '-' }}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="modal-footer flex justify-end mt-2">
+          <button @click="closeModal" class="modal-button bg-yellow-500 hover:bg-yellow-600 text-white font-semibold ml-2 px-2 py-1 rounded-sm">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 @endverbatim
