@@ -88,6 +88,9 @@ const values = reactive({
   periode_awal: null,
   periode_akhir: null
 })
+const isRespoSubLocked = ref(false)
+const isRespoBranchLocked = ref(false)
+const activeRespoId = ref(null)
 
 async function generatePerhitungan() {
   detailArr.value = [];
@@ -111,7 +114,10 @@ async function generatePerhitungan() {
         "Content-Type": "Application/json",
         Authorization: `${store.user.token_type} ${store.user.token}`
       },
-      body: JSON.stringify(values)
+      body: JSON.stringify({
+        ...values,
+        ...(activeRespoId.value ? { respo_id: activeRespoId.value } : {})
+      })
     });
 
     if (!res.ok) {
@@ -185,8 +191,17 @@ onBeforeMount(async () => {
         }
         return v ?? null
       }
-      if (!values.sbu) values.sbu = parseVal(respoValues.m_subcomp_id)
-      if (!values.m_branch_id) values.m_branch_id = parseVal(respoValues.m_branch_id)
+      const subId = parseVal(respoValues.m_subcomp_id)
+      const branchId = parseVal(respoValues.m_branch_id)
+      activeRespoId.value = respoValues.id ?? respoValues.m_respo_id ?? null
+      if (subId) {
+        values.sbu = subId
+        isRespoSubLocked.value = true
+      }
+      if (branchId) {
+        values.m_branch_id = branchId
+        isRespoBranchLocked.value = true
+      }
     } catch (e) {}
   }
 
@@ -277,7 +292,10 @@ async function onSave() {
         'Content-Type': 'Application/json',
         Authorization: `${store.user.token_type} ${store.user.token}`
       },
-      body: JSON.stringify(values)
+      body: JSON.stringify({
+        ...values,
+        ...(activeRespoId.value ? { respo_id: activeRespoId.value } : {})
+      })
     })
     if (!res.ok) {
       if ([400, 422].includes(res.status)) {

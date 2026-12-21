@@ -43,7 +43,7 @@
 
         <div>
           <label class="font-semibold">SUB<span class="text-red-500 space-x-0 pl-0"></span></label>
-          <FieldSelect class="w-full py-2 !mt-0" :bind="{ disabled: !actionText, clearable:true }" :value="values.sbu"
+          <FieldSelect class="w-full py-2 !mt-0" :bind="{ disabled: !actionText || isRespoSubLocked, clearable: !isRespoSubLocked }" :value="values.sbu"
             :check="false" @input="(v)=>{
               //$log(v)
               values.sbu=v
@@ -69,7 +69,7 @@
         </div>
         <div>
           <label class="font-semibold">Cabang<span class="text-red-500 space-x-0 pl-0"></span></label>
-          <FieldSelect :key="values.sbu" class="w-full py-2 !mt-0" :bind="{ disabled: !actionText, clearable:true }"
+          <FieldSelect :key="values.sbu" class="w-full py-2 !mt-0" :bind="{ disabled: !actionText || isRespoBranchLocked, clearable: !isRespoBranchLocked }"
             :value="values.m_branch_id" :check="false" @input="(v)=>{
               //$log(v)
               values.m_branch_id=v
@@ -94,7 +94,7 @@
         </div>
         <div>
           <label class="font-semibold">Divisi<span class="text-red-500 space-x-0 pl-0"></span></label>
-          <FieldSelect :bind="{ disabled: !actionText, clearable:true }" :value="values.m_divisi_id"
+          <FieldSelect :key="values.m_branch_id" :bind="{ disabled: !actionText, clearable:true }" :value="values.m_divisi_id"
             @input="v=>values.m_divisi_id=v" :errorText="formErrors.m_divisi_id?'failed':''"
             :hints="formErrors.m_divisi_id" valueField="id" displayField="value" :api="{
                 url: `${store.server.url_backend}/operation/m_divisi`,
@@ -102,7 +102,7 @@
                 params: {
                   transform:true,
                   join:true,
-                  //where: `this.is_active='true' AND this.m_branch_id = ${values.m_branch_id}`,
+                  where: values.m_branch_id ? `this.is_active='true' AND this.m_branch_id = ${values.m_branch_id}` : `this.is_active='true'`,
                   selectfield:'name.value,this.id'
                 }
               }" placeholder="" label="" fa-icon="" :check="false" />

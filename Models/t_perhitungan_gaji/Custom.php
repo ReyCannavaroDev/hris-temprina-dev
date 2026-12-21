@@ -2114,8 +2114,17 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
             })
             ;
 
-        // dd($kary->get());
-
+        if ($req->respo_id) {
+            $respoRow = \DB::table('m_respo')->where('id', (int) $req->respo_id)->first();
+            if ($respoRow) {
+                if (!empty($respoRow->m_subcomp_id)) {
+                    $kary->where("m_kary.m_subcomp_id", $respoRow->m_subcomp_id);
+                }
+                if (!empty($respoRow->m_branch_id)) {
+                    $kary->where("m_kary.m_branch_id", $respoRow->m_branch_id);
+                }
+            }
+        }
         if ($req->sbu) {
             $kary->where("m_kary.m_subcomp_id", $req->sbu);
         }
@@ -2227,6 +2236,17 @@ class t_perhitungan_gaji extends \App\Models\BasicModels\t_perhitungan_gaji
                 $q->where('m_kary.m_company_outsourcing_id', $userOsId);
             });
 
+        if ($req->respo_id) {
+            $respoRow = \DB::table('m_respo')->where('id', (int) $req->respo_id)->first();
+            if ($respoRow) {
+                if (!empty($respoRow->m_subcomp_id)) {
+                    $kary->where("m_kary.m_subcomp_id", $respoRow->m_subcomp_id);
+                }
+                if (!empty($respoRow->m_branch_id)) {
+                    $kary->where("m_kary.m_branch_id", $respoRow->m_branch_id);
+                }
+            }
+        }
         if ($req->sbu) {
             $kary->where("m_kary.m_subcomp_id", $req->sbu);
         }
