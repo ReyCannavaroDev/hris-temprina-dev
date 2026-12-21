@@ -88,8 +88,8 @@ const values = reactive({
   periode_awal: null,
   periode_akhir: null
 })
-const isRespoSubLocked = ref(false)
-const isRespoBranchLocked = ref(false)
+const respoSubcompId = ref(null)
+const respoBranchId = ref(null)
 const activeRespoId = ref(null)
 
 async function generatePerhitungan() {
@@ -196,11 +196,11 @@ onBeforeMount(async () => {
       activeRespoId.value = respoValues.id ?? respoValues.m_respo_id ?? null
       if (subId) {
         values.sbu = subId
-        isRespoSubLocked.value = true
+        respoSubcompId.value = subId
       }
       if (branchId) {
         values.m_branch_id = branchId
-        isRespoBranchLocked.value = true
+        respoBranchId.value = branchId
       }
     } catch (e) {}
   }

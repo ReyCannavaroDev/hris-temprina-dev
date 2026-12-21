@@ -43,15 +43,15 @@
 
         <div>
           <label class="font-semibold">SUB<span class="text-red-500 space-x-0 pl-0"></span></label>
-          <FieldSelect class="w-full py-2 !mt-0" :bind="{ disabled: !actionText || isRespoSubLocked, clearable: !isRespoSubLocked }" :value="values.sbu"
+          <FieldSelect class="w-full py-2 !mt-0" :bind="{ disabled: !actionText, clearable:true }" :value="values.sbu"
             :check="false" @input="(v)=>{
-              //$log(v)
-              values.sbu=v
-              values.m_branch_id=null
-              values.m_divisi_id=null
-              values.m_dept_id=''
-              detailArr = []
-              //$log(values.divisi)
+              if (v !== values.sbu) {
+                values.sbu = v
+                values.m_branch_id = respoBranchId || null
+                values.m_divisi_id = null
+                values.m_dept_id = ''
+                detailArr = []
+              }
             }" :errorText="formErrors.sbu?'failed':''" :hints="formErrors.sbu" displayField="name" valueField="id"
             :api="{
                 url: `${store.server.url_backend}/operation/m_subcomp`,
@@ -62,21 +62,21 @@
                 params: {
                   simplest:true,
                   single:true,
-                  where:`this.is_active='true'`,
+                  where: respoSubcompId ? `this.is_active='true' AND this.id = '${respoSubcompId}'` : `this.is_active='true'`,
                   transform:false,
                 }
             }" fa-icon="search" :check="true" />
         </div>
         <div>
           <label class="font-semibold">Cabang<span class="text-red-500 space-x-0 pl-0"></span></label>
-          <FieldSelect :key="values.sbu" class="w-full py-2 !mt-0" :bind="{ disabled: !actionText || isRespoBranchLocked, clearable: !isRespoBranchLocked }"
+          <FieldSelect :key="values.sbu" class="w-full py-2 !mt-0" :bind="{ disabled: !actionText, clearable:true }"
             :value="values.m_branch_id" :check="false" @input="(v)=>{
-              //$log(v)
-              values.m_branch_id=v
-              values.m_divisi_id=null
-              values.m_dept_id=''
-              detailArr = []
-              //$log(values.divisi)
+              if (v !== values.m_branch_id) {
+                values.m_branch_id = v
+                values.m_divisi_id = null
+                values.m_dept_id = ''
+                detailArr = []
+              }
             }" :errorText="formErrors.m_branch_id?'failed':''" :hints="formErrors.m_branch_id" displayField="name"
             valueField="id" :api="{
                 url: `${store.server.url_backend}/operation/m_branch`,
@@ -87,7 +87,7 @@
                 params: {
                   simplest:true,
                   single:true,
-                  where: values.sbu ? `this.is_active='true' AND this.m_subcomp_id = '${values.sbu}'` : `this.is_active='true'`,
+                  where: respoBranchId ? `this.is_active='true' AND this.id = '${respoBranchId}'` : (values.sbu ? `this.is_active='true' AND this.m_subcomp_id = '${values.sbu}'` : `this.is_active='true'`),
                   transform:false,
                 }
             }" fa-icon="search" :check="true" />
