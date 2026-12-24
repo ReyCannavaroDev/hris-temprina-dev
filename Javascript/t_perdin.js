@@ -22,6 +22,18 @@ onBeforeMount(() => {
   document.title = 'Transaksi Perjalanan Dinas'
 })
 
+const isStatusActive = (val) => {
+  const v = String(val ?? '').trim().toLowerCase()
+  return ['active', 'aktif', '1', 'true'].includes(v)
+}
+
+const normalizeStatusValue = (val, fallback = 'InActive') => {
+  if (val === null || val === undefined || String(val).trim() === '') {
+    return fallback
+  }
+  return isStatusActive(val) ? 'Active' : 'InActive'
+}
+
 //  @if( $id )------------------- JS CONTENT ! PENTING JANGAN DIHAPUS
 
 // HOT KEY
@@ -45,18 +57,6 @@ let initialValues = {}
 let values = reactive({
   status: 'Active'
 })
-
-const isStatusActive = (val) => {
-  const v = String(val ?? '').trim().toLowerCase()
-  return ['active', 'aktif', '1', 'true'].includes(v)
-}
-
-const normalizeStatusValue = (val, fallback = 'InActive') => {
-  if (val === null || val === undefined || String(val).trim() === '') {
-    return fallback
-  }
-  return isStatusActive(val) ? 'Active' : 'InActive'
-}
 
 const defaultValues = () => {
   values.status = normalizeStatusValue(values.status, 'Active')
