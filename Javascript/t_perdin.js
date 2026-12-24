@@ -46,12 +46,23 @@ let values = reactive({
   status: 'Active'
 })
 
+const isStatusActive = (val) => {
+  const v = String(val ?? '').trim().toLowerCase()
+  return ['active', 'aktif', '1', 'true'].includes(v)
+}
+
+const normalizeStatusValue = (val, fallback = 'InActive') => {
+  if (val === null || val === undefined || String(val).trim() === '') {
+    return fallback
+  }
+  return isStatusActive(val) ? 'Active' : 'InActive'
+}
+
 const defaultValues = () => {
-  values.status = values.status || 'Active'
+  values.status = normalizeStatusValue(values.status, 'Active')
 }
 
 const onReset = async (alert = false) => {
-  let next = false
   if (alert) {
     swal.fire({
       icon: 'warning',
@@ -63,6 +74,7 @@ const onReset = async (alert = false) => {
           for (const key in initialValues) {
             values[key] = initialValues[key]
           }
+          values.status = normalizeStatusValue(initialValues.status, 'InActive')
         } else {
           for (const key in values) {
             delete values[key]
@@ -71,11 +83,9 @@ const onReset = async (alert = false) => {
         }
       }
     })
-  }
-
-  setTimeout(() => {
+  } else if (!isRead) {
     defaultValues()
-  }, 100)
+  }
 }
 
 onBeforeMount(async () => {
@@ -86,7 +96,9 @@ onBeforeMount(async () => {
     values.m_subcomp_id = respoValues.m_subcomp_id
     values.m_branch_id = respoValues.m_branch_id
   }
-  onReset()
+  if (!isRead) {
+    defaultValues()
+  }
   if (isRead && currentMenu?.can_read) {
     try {
       const editedId = route.params.id
@@ -110,6 +122,9 @@ onBeforeMount(async () => {
         delete initialValues.nomor
         delete initialValues.created_at
         delete initialValues.updated_at
+        initialValues.status = normalizeStatusValue(initialValues.status, 'Active')
+      } else {
+        initialValues.status = normalizeStatusValue(initialValues.status, 'InActive')
       }
     } catch (err) {
       isBadForm.value = true
@@ -231,9 +246,9 @@ function filterShowData(params, noBtn) {
     // clear params filter
     statusFilter.value = null
   } else if (params) {
-    statusFilter.value = `this.status='Active'`
+    statusFilter.value = 'Active'
   } else {
-    statusFilter.value = `this.status='InActive'`
+    statusFilter.value = 'InActive'
   }
 
   apiTable.value.reload()
@@ -354,7 +369,7 @@ const landing = reactive({
           return {}
         }
       })(),
-      ...(statusFilter.value ? { where: statusFilter.value } : {}),
+      ...(statusFilter.value ? { status_filter: statusFilter.value } : {}),
       simplest: true,
       searchfield: 'this.id, m_kary.nama_lengkap, this.tugas, this.tempat_tujuan, this.date_from, this.date_to, this.tanggal_surat_tugas, this.tanggal_rencana_biaya'
     })),
@@ -466,8 +481,7 @@ const landing = reactive({
     flex: 1,
     cellClass: ['border-r', '!border-gray-200', 'justify-center'],
     cellRenderer: ({ value }) => {
-      const v = String(value).toLowerCase()
-      return v === 'active'
+      return isStatusActive(value)
         ? `<span class="text-green-500 rounded-md text-xs font-medium px-4 py-1 inline-block capitalize">Aktif</span>`
         : `<span class="text-gray-500 rounded-md text-xs font-medium px-4 py-1 inline-block capitalize">Non Aktif</span>`
     }

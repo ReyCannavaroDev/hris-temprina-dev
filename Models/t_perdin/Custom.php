@@ -46,6 +46,20 @@ class t_perdin extends \App\Models\BasicModels\t_perdin
         return $this->belongsTo('App\Models\BasicModels\m_kary', 'm_kary_id', 'id');
     }
 
+    private function normalizeStatus($value, string $fallback = 'Active') : string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return $fallback;
+        }
+
+        $normalized = strtolower(trim((string) $value));
+        if (in_array($normalized, ['active', 'aktif', '1', 'true'], true)) {
+            return 'Active';
+        }
+
+        return 'InActive';
+    }
+
     private function normalizeDate(?string $value) : ?string
     {
         if (!$value) {
@@ -294,6 +308,7 @@ class t_perdin extends \App\Models\BasicModels\t_perdin
             "nomor" => $nomor,
             "tanggal_surat_tugas" => $dateFrom,
             "tanggal_rencana_biaya" => $dateFrom,
+            "status" => $this->normalizeStatus($arrayData['status'] ?? null, 'Active'),
         ]);
 
         return [
@@ -344,6 +359,7 @@ class t_perdin extends \App\Models\BasicModels\t_perdin
             "nomor" => $nomor,
             "tanggal_surat_tugas" => $dateFrom,
             "tanggal_rencana_biaya" => $dateFrom,
+            "status" => $this->normalizeStatus($arrayData['status'] ?? $existing?->status ?? null, 'Active'),
         ]);
 
         return [
@@ -417,7 +433,20 @@ class t_perdin extends \App\Models\BasicModels\t_perdin
 
     public function scopelanding($model)
     {
-        return $this->scoperespo($model);
+        $model = $this->scoperespo($model);
+        $statusFilter = strtolower(trim((string) request('status_filter', '')));
+
+        if ($statusFilter === 'active') {
+            $model->whereRaw("UPPER(TRIM(COALESCE(t_perdin.status, ''))) IN ('ACTIVE', 'AKTIF', '1', 'TRUE')");
+        } elseif ($statusFilter === 'inactive') {
+            $model->where(function ($q) {
+                $q->whereNull('t_perdin.status')
+                  ->orWhereRaw("TRIM(t_perdin.status) = ''")
+                  ->orWhereRaw("UPPER(TRIM(t_perdin.status)) NOT IN ('ACTIVE', 'AKTIF', '1', 'TRUE')");
+            });
+        }
+
+        return $model;
     }
 
     public function scoperespo($model)

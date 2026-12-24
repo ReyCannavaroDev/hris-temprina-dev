@@ -216,11 +216,10 @@
     </div>
 
     <div>
-      <FieldSelect :bind="{ disabled: !actionText, clearable:false }" :value="values.status" @input="v=>values.status=v"
-        :errorText="formErrors.status?'failed':''" :hints="formErrors.status" valueField="status" displayField="status"
-        placeholder="label" fa-icon="bookmark" :check="false" :options="[{status:'Active'},{status:'InActive'}]" class="w-full !mt-3" :bind="{ readonly: !actionText }" :value="values.status"
-        :errorText="formErrors.status?'failed':''" @input="v=>values.status=v" :hints="formErrors.status"
-        placeholder="Tuliskan Status" label="Status" fa-icon="" :check="false" />
+      <FieldSelect class="w-full !mt-3" :bind="{ disabled: !actionText, clearable: false }" :value="values.status"
+        @input="v=>values.status=v" :errorText="formErrors.status?'failed':''" :hints="formErrors.status"
+        valueField="status" displayField="status" :options="[{status:'Active'},{status:'InActive'}]"
+        placeholder="Pilih Status" label="Status" fa-icon="" :check="false" />
     </div>
 
 
