@@ -1508,142 +1508,783 @@ class t_final_gaji extends \App\Models\BasicModels\t_final_gaji
     }
 
 
+    private function parseFinalGajiIds($f_id_raw): array
+    {
+        if (is_string($f_id_raw)) {
+            $decoded = json_decode($f_id_raw, true);
+            $ids = is_array($decoded) ? $decoded : explode(',', $f_id_raw);
+        } else {
+            $ids = is_array($f_id_raw) ? $f_id_raw : [$f_id_raw];
+        }
+
+        return array_values(array_map('trim', array_filter((array) $ids, fn($v) => $v !== null && trim((string) $v) !== '')));
+    }
+
+    private function getBpjsMeta(array $ids, $branch_id): array
+    {
+        $finalGajis = !empty($ids) ? t_final_gaji::whereIn('id', $ids)->get() : collect();
+        $periodeDesc = $finalGajis->pluck('desc')->filter()->join(', ');
+        if (empty($periodeDesc) && $finalGajis->isNotEmpty()) {
+            $periodeDesc = $finalGajis->map(function ($f) {
+                $awal = $f->periode_awal ? date('d/m/Y', strtotime($f->periode_awal)) : '';
+                $akhir = $f->periode_akhir ? date('d/m/Y', strtotime($f->periode_akhir)) : '';
+                return trim($awal . ' - ' . $akhir, ' -');
+            })->filter()->join(', ');
+        }
+
+        $branchName = 'Semua Cabang';
+        if ($branch_id) {
+            $branchObj = \DB::table('m_branch')->where('id', $branch_id)->first();
+            if ($branchObj) {
+                $branchName = $branchObj->name;
+            }
+        }
+
+        $firstId = reset($ids);
+        $fileDesc = count($ids) > 1 ? "MULTIPLE-PERIODE" : ($this->find($firstId)?->desc ?? "EXPORT");
+
+        return [
+            'periodeDesc' => $periodeDesc ?: '-',
+            'branchName' => $branchName,
+            'fileDesc' => $fileDesc,
+        ];
+    }
+
+    private function resolveBpjsCostCenter($item): string
+    {
+        $divisiName = $item->m_kary?->m_divisi?->name ?? 0;
+        $posisiId = $item->m_kary?->m_posisi_id ?? 0;
+        $level = m_level_posisi::whereHas("m_level_posisi_d", fn($q) => $q->where("m_posisi_id", $posisiId))->first();
+        $cc = m_cost_center::whereHas("m_cost_center_d", fn($q) => $q->where("m_divisi_id", $divisiName)->where("m_level_posisi_id", $level?->id ?? 0))->first();
+        return $cc ? $cc->cost_name : "TANPA COST CENTER";
+    }
+
+    private function renderBpjsHtmlTable(string $title, array $meta, array $headings, array $aligns, array $htmlRows, array $grandTotalCells, int $grandColspan): string
+    {
+        $fnNum = fn($num) => $num ? number_format((float) $num, 0, ',', '.') : '-';
+
+        $html = '<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #333; margin: 10px 0;">';
+        $html .= '<div style="text-align: center; margin-bottom: 20px;">';
+        $html .= '<h2 style="margin: 0 0 5px 0; font-size: 16px; font-weight: bold; text-transform: uppercase;">PT TEMPRINA MEDIA GRAFIKA</h2>';
+        $html .= '<h3 style="margin: 0 0 5px 0; font-size: 14px; font-weight: bold; text-transform: uppercase;">' . htmlspecialchars(strtoupper($title)) . '</h3>';
+        $html .= '<p style="margin: 0; font-size: 12px; color: #555;">';
+        $html .= '<strong>Periode:</strong> ' . htmlspecialchars($meta['periodeDesc']) . ' &nbsp;|&nbsp; ';
+        $html .= '<strong>Cabang:</strong> ' . htmlspecialchars($meta['branchName']);
+        $html .= '</p></div>';
+
+        $colCount = count($headings);
+        $html .= '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
+        $html .= '<thead><tr style="background-color: #2b3a4a; color: #ffffff;">';
+        foreach ($headings as $idx => $heading) {
+            $align = $aligns[$idx] ?? 'left';
+            $html .= '<th style="border: 1px solid #ccc; padding: 6px 4px; text-align: ' . $align . ';">' . htmlspecialchars($heading) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+
+        $rowStripe = 0;
+        foreach ($htmlRows as $row) {
+            $type = $row['type'] ?? 'data';
+            $cells = $row['cells'] ?? [];
+
+            if ($type === 'branch') {
+                $html .= '<tr style="background-color: #e2e8f0; font-weight: bold;">';
+                $html .= '<td colspan="' . $colCount . '" style="border: 1px solid #ccc; padding: 6px 8px; color: #1e293b;">' . htmlspecialchars($cells[0] ?? '') . '</td>';
+                $html .= '</tr>';
+                $rowStripe = 0;
+                continue;
+            }
+
+            if ($type === 'status') {
+                $html .= '<tr style="background-color: #f1f5f9; font-weight: bold; font-style: italic;">';
+                $html .= '<td colspan="' . $colCount . '" style="border: 1px solid #ccc; padding: 5px 12px; color: #475569;">' . htmlspecialchars($cells[0] ?? '') . '</td>';
+                $html .= '</tr>';
+                $rowStripe = 0;
+                continue;
+            }
+
+            if ($type === 'subtotal') {
+                $html .= '<tr style="background-color: #e0f2fe; font-weight: bold;">';
+            } elseif ($type === 'total') {
+                $html .= '<tr style="background-color: #fef08a; font-weight: bold;">';
+            } else {
+                $rowStripe++;
+                $bgRow = ($rowStripe % 2 === 0) ? '#f8fafc' : '#ffffff';
+                $html .= '<tr style="background-color: ' . $bgRow . ';">';
+            }
+
+            foreach ($cells as $idx => $val) {
+                $align = $aligns[$idx] ?? 'left';
+                $isNumCell = is_numeric($val) && $idx > 0 && ($align === 'right');
+                $display = $isNumCell ? $fnNum($val) : htmlspecialchars((string) $val);
+                $pad = in_array($type, ['subtotal', 'total'], true) ? '5px 4px' : '4px';
+                $html .= '<td style="border: 1px solid #ccc; padding: ' . $pad . '; text-align: ' . $align . ';">' . $display . '</td>';
+            }
+            $html .= '</tr>';
+        }
+
+        $html .= '</tbody><tfoot>';
+        $html .= '<tr style="background-color: #1e293b; color: #ffffff; font-weight: bold;">';
+        $html .= '<td colspan="' . $grandColspan . '" style="border: 1px solid #1e293b; padding: 8px; text-align: right;">GRAND TOTAL:</td>';
+        foreach ($grandTotalCells as $idx => $val) {
+            $colIdx = $grandColspan + $idx;
+            $align = $aligns[$colIdx] ?? 'right';
+            $display = $align === 'right' ? $fnNum($val) : htmlspecialchars((string) $val);
+            $html .= '<td style="border: 1px solid #1e293b; padding: 8px 4px; text-align: ' . $align . ';">' . $display . '</td>';
+        }
+        $html .= '</tr></tfoot></table></div>';
+
+        return $html;
+    }
+
+    private function buildBPJSKesCCData(array $ids, $branch_id): array
+    {
+        $details = t_final_gaji_det::with([
+            "m_kary.m_divisi",
+            "m_kary.status_kary",
+            "m_kary.m_branch",
+            "t_final_gaji_det_rincian",
+            "t_final_gaji"
+        ])
+        ->whereIn("t_final_gaji_id", $ids)
+        ->when($branch_id, function ($query) use ($branch_id) {
+            return $query->whereHas('m_kary', function ($q) use ($branch_id) {
+                $q->where('m_branch_id', $branch_id);
+            });
+        })
+        ->get();
+
+        $filteredDetails = $details->filter(function ($item) {
+            return $item->m_kary?->status_kary?->group === "STATUS KARYAWAN";
+        });
+
+        $groupedByBranch = $filteredDetails->groupBy(function ($item) {
+            return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
+        });
+
+        $rows = [];
+        $htmlRows = [];
+        $grand = ['qty' => 0, 'base' => 0, 'i1' => 0, 'i4' => 0];
+        $no = 1;
+
+        foreach ($groupedByBranch as $branchName => $itemsInBranch) {
+            $branchLabel = "CABANG: " . strtoupper($branchName);
+            $rows[] = ["NO" => "", "COST_CENTER" => $branchLabel, "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_1_PERSEN" => "", "IURAN_4_PERSEN" => "", "TOTAL_IURAN" => ""];
+            $htmlRows[] = ['type' => 'branch', 'cells' => [$branchLabel]];
+
+            $bt = ['qty' => 0, 'base' => 0, 'i1' => 0, 'i4' => 0];
+
+            $groupedByStatus = $itemsInBranch->groupBy(function ($item) {
+                return $item->m_kary?->status_kary?->value ?? "TIDAK TERDEFINISI";
+            });
+
+            foreach ($groupedByStatus as $statusName => $itemsByStatus) {
+                $statusLabel = "STATUS: " . strtoupper($statusName);
+                $rows[] = ["NO" => "", "COST_CENTER" => "   " . $statusLabel, "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_1_PERSEN" => "", "IURAN_4_PERSEN" => "", "TOTAL_IURAN" => ""];
+                $htmlRows[] = ['type' => 'status', 'cells' => [$statusLabel]];
+
+                $st = ['qty' => 0, 'base' => 0, 'i1' => 0, 'i4' => 0];
+
+                $groupedByCC = $itemsByStatus->groupBy(fn($item) => $this->resolveBpjsCostCenter($item));
+
+                foreach ($groupedByCC as $ccName => $itemsInCC) {
+                    $ccAcc = ['base' => 0, 'i1' => 0, 'i4' => 0];
+
+                    foreach ($itemsInCC as $item) {
+                        $rincian = $item->t_final_gaji_det_rincian;
+                        if (!$rincian) continue;
+
+                        $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
+                        $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
+
+                        $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs kesehatan'))->count() > 0;
+
+                        $iuran1 = (int) ($rincian->where("nama_komponen", "BPJS Kesehatan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.01) : 0));
+                        $iuran4 = $hasPotongan ? round($baseUpah * 0.04) : 0;
+
+                        $ccAcc['base'] += $baseUpah;
+                        $ccAcc['i1'] += $iuran1;
+                        $ccAcc['i4'] += $iuran4;
+                    }
+
+                    $rowNo = $no++;
+                    $qty = $itemsInCC->count();
+                    $totIuran = $ccAcc['i1'] + $ccAcc['i4'];
+
+                    $rows[] = [
+                        "NO" => $rowNo,
+                        "COST_CENTER" => "      " . $ccName,
+                        "JUMLAH_KARYAWAN" => $qty,
+                        "BASE_UPAH" => $ccAcc['base'],
+                        "IURAN_1_PERSEN" => $ccAcc['i1'],
+                        "IURAN_4_PERSEN" => $ccAcc['i4'],
+                        "TOTAL_IURAN" => $totIuran,
+                    ];
+                    $htmlRows[] = [
+                        'type' => 'data',
+                        'cells' => [$rowNo, $ccName, $qty, $ccAcc['base'], $ccAcc['i1'], $ccAcc['i4'], $totIuran],
+                    ];
+
+                    $st['qty'] += $qty;
+                    $st['base'] += $ccAcc['base'];
+                    $st['i1'] += $ccAcc['i1'];
+                    $st['i4'] += $ccAcc['i4'];
+                }
+
+                $subLabel = "SUB-TOTAL " . strtoupper($statusName);
+                $stTot = $st['i1'] + $st['i4'];
+                $rows[] = [
+                    "NO" => "",
+                    "COST_CENTER" => "   " . $subLabel,
+                    "JUMLAH_KARYAWAN" => $st['qty'],
+                    "BASE_UPAH" => $st['base'],
+                    "IURAN_1_PERSEN" => $st['i1'],
+                    "IURAN_4_PERSEN" => $st['i4'],
+                    "TOTAL_IURAN" => $stTot,
+                ];
+                $htmlRows[] = [
+                    'type' => 'subtotal',
+                    'cells' => ["", $subLabel, $st['qty'], $st['base'], $st['i1'], $st['i4'], $stTot],
+                ];
+
+                $bt['qty'] += $st['qty'];
+                $bt['base'] += $st['base'];
+                $bt['i1'] += $st['i1'];
+                $bt['i4'] += $st['i4'];
+            }
+
+            $totLabel = "TOTAL CABANG " . strtoupper($branchName);
+            $btTot = $bt['i1'] + $bt['i4'];
+            $rows[] = [
+                "NO" => "",
+                "COST_CENTER" => $totLabel,
+                "JUMLAH_KARYAWAN" => $bt['qty'],
+                "BASE_UPAH" => $bt['base'],
+                "IURAN_1_PERSEN" => $bt['i1'],
+                "IURAN_4_PERSEN" => $bt['i4'],
+                "TOTAL_IURAN" => $btTot,
+            ];
+            $htmlRows[] = [
+                'type' => 'total',
+                'cells' => ["", $totLabel, $bt['qty'], $bt['base'], $bt['i1'], $bt['i4'], $btTot],
+            ];
+
+            $rows[] = ["NO" => ""];
+
+            $grand['qty'] += $bt['qty'];
+            $grand['base'] += $bt['base'];
+            $grand['i1'] += $bt['i1'];
+            $grand['i4'] += $bt['i4'];
+        }
+
+        return [
+            'hasData' => $filteredDetails->isNotEmpty(),
+            'excelRows' => $rows,
+            'htmlRows' => $htmlRows,
+            'grandTotalCells' => [$grand['qty'], $grand['base'], $grand['i1'], $grand['i4'], $grand['i1'] + $grand['i4']],
+        ];
+    }
+
+    private function buildBPJSKesKaryawanData(array $ids, $branch_id): array
+    {
+        $karyawan = t_final_gaji_det::with([
+            "m_kary.m_kary_det_kartu",
+            "m_kary.m_branch",
+            "m_kary.status_nikah",
+            "t_final_gaji_det_rincian",
+            "t_final_gaji"
+        ])
+        ->whereIn("t_final_gaji_id", $ids)
+        ->when($branch_id, function ($query) use ($branch_id) {
+            return $query->whereHas('m_kary', function ($q) use ($branch_id) {
+                $q->where('m_branch_id', $branch_id);
+            });
+        })
+        ->get();
+
+        $groupedByBranch = $karyawan->groupBy(function ($item) {
+            return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
+        });
+
+        $rows = [];
+        $htmlRows = [];
+        $grand = ['upah' => 0, 'i1' => 0, 'i4' => 0, 'total' => 0];
+        $globalNo = 1;
+
+        foreach ($groupedByBranch as $branchName => $itemsInBranch) {
+            $branchLabel = "CABANG: " . strtoupper($branchName);
+            $rows[] = [
+                "NO" => "", "NIP" => $branchLabel,
+                "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "",
+                "UPAH" => "", "IURAN1" => "", "IURAN4" => "", "TOTAL" => ""
+            ];
+            $htmlRows[] = ['type' => 'branch', 'cells' => [$branchLabel]];
+
+            $bt = ["upah" => 0, "i1" => 0, "i4" => 0, "total" => 0];
+
+            foreach ($itemsInBranch as $row) {
+                $kary = $row->m_kary;
+                $rincian = $row->t_final_gaji_det_rincian;
+
+                if (!$rincian) continue;
+
+                $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
+                $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
+
+                $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs kesehatan'))->count() > 0;
+
+                $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Kesehatan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.01) : 0));
+                $iuranPerusahaan = $hasPotongan ? round($baseUpah * 0.04) : 0;
+                $totalIuran = $iuranKaryawan + $iuranPerusahaan;
+
+                $rowNo = $globalNo++;
+                $nip = $kary->kode ?? "-";
+                $noBpjs = $kary?->m_kary_det_kartu?->first()?->bpjs_no_kesehatan ?? "-";
+                $nama = $kary->nama_lengkap ?? "-";
+                $statusKawin = $kary->status_nikah?->value ?? "BELUM KAWIN";
+                $tglLahir = $kary?->tgl_lahir ? \Carbon\Carbon::parse($kary->tgl_lahir)->format("d-m-Y") : "-";
+
+                $rows[] = [
+                    "NO" => $rowNo,
+                    "NIP" => $nip,
+                    "NO_BPJS" => $noBpjs,
+                    "NAMA_LENGKAP" => $nama,
+                    "STATUS KAWIN" => $statusKawin,
+                    "TGL LAHIR" => $tglLahir,
+                    "UPAH TK" => $baseUpah,
+                    "IURAN_1_PERSEN" => $iuranKaryawan,
+                    "IURAN_4_PERSEN" => $iuranPerusahaan,
+                    "TOTAL_IURAN" => $totalIuran,
+                ];
+                $htmlRows[] = [
+                    'type' => 'data',
+                    'cells' => [$rowNo, $nip, $noBpjs, $nama, $statusKawin, $tglLahir, $baseUpah, $iuranKaryawan, $iuranPerusahaan, $totalIuran],
+                ];
+
+                $bt['upah'] += $baseUpah;
+                $bt['i1'] += $iuranKaryawan;
+                $bt['i4'] += $iuranPerusahaan;
+                $bt['total'] += $totalIuran;
+            }
+
+            $totLabel = "TOTAL " . strtoupper($branchName);
+            $rows[] = [
+                "NO" => "", "NIP" => $totLabel, "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "",
+                "UPAH" => $bt['upah'], "IURAN1" => $bt['i1'], "IURAN4" => $bt['i4'], "TOTAL" => $bt['total']
+            ];
+            $htmlRows[] = [
+                'type' => 'total',
+                'cells' => ["", $totLabel, "", "", "", "", $bt['upah'], $bt['i1'], $bt['i4'], $bt['total']],
+            ];
+            $rows[] = ["NO" => ""];
+
+            $grand['upah'] += $bt['upah'];
+            $grand['i1'] += $bt['i1'];
+            $grand['i4'] += $bt['i4'];
+            $grand['total'] += $bt['total'];
+        }
+
+        return [
+            'hasData' => $karyawan->isNotEmpty(),
+            'excelRows' => $rows,
+            'htmlRows' => $htmlRows,
+            'grandTotalCells' => [$grand['upah'], $grand['i1'], $grand['i4'], $grand['total']],
+        ];
+    }
+
+    private function buildBPJSTKCCData(array $ids, $branch_id): array
+    {
+        $details = t_final_gaji_det::with([
+            "m_kary.m_divisi",
+            "m_kary.status_kary",
+            "m_kary.m_branch",
+            "m_kary.m_subcomp.m_company",
+            "t_final_gaji_det_rincian",
+            "t_final_gaji"
+        ])
+        ->whereIn("t_final_gaji_id", $ids)
+        ->when($branch_id, function ($query) use ($branch_id) {
+            return $query->whereHas('m_kary', function ($q) use ($branch_id) {
+                $q->where('m_branch_id', $branch_id);
+            });
+        })
+        ->get();
+
+        $filteredDetails = $details->filter(function ($item) {
+            return $item->m_kary?->status_kary?->group === "STATUS KARYAWAN";
+        });
+
+        $groupedByBranch = $filteredDetails->groupBy(function ($item) {
+            return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
+        });
+
+        $rows = [];
+        $htmlRows = [];
+        $grand = ["qty" => 0, "base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
+        $no = 1;
+
+        foreach ($groupedByBranch as $branchName => $itemsInBranch) {
+            $branchLabel = "CABANG: " . strtoupper($branchName);
+            $rows[] = [
+                "NO" => "", "COST_CENTER" => $branchLabel,
+                "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_KARYAWAN_JAMSOSTEK" => "",
+                "IURAN_JKK_CC" => "", "IURAN_JKM_CC" => "", "IURAN_JHT_CC" => "",
+                "TOTAL_IURAN_JAMSOSTEK" => "", "IURAN_KARYAWAN_PENSIUN" => "",
+                "IURAN_JP_CC" => "", "TOTAL_IURAN_PENSIUN" => ""
+            ];
+            $htmlRows[] = ['type' => 'branch', 'cells' => [$branchLabel]];
+
+            $bt = ["qty" => 0, "base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
+
+            $groupedByStatus = $itemsInBranch->groupBy(function ($item) {
+                return $item->m_kary?->status_kary?->value ?? "TIDAK TERDEFINISI";
+            });
+
+            foreach ($groupedByStatus as $statusName => $itemsByStatus) {
+                $statusLabel = "STATUS: " . strtoupper($statusName);
+                $rows[] = [
+                    "NO" => "", "COST_CENTER" => "   " . $statusLabel,
+                    "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_KARYAWAN_JAMSOSTEK" => "",
+                    "IURAN_JKK_CC" => "", "IURAN_JKM_CC" => "", "IURAN_JHT_CC" => "",
+                    "TOTAL_IURAN_JAMSOSTEK" => "", "IURAN_KARYAWAN_PENSIUN" => "",
+                    "IURAN_JP_CC" => "", "TOTAL_IURAN_PENSIUN" => ""
+                ];
+                $htmlRows[] = ['type' => 'status', 'cells' => [$statusLabel]];
+
+                $st = ["qty" => 0, "base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
+
+                $groupedByCC = $itemsByStatus->groupBy(fn($item) => $this->resolveBpjsCostCenter($item));
+
+                foreach ($groupedByCC as $ccName => $itemsInCC) {
+                    $ccAcc = ["base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
+
+                    foreach ($itemsInCC as $item) {
+                        $rincian = $item->t_final_gaji_det_rincian;
+                        if (!$rincian) continue;
+                        $m_company = $item->m_kary->m_subcomp->m_company ?? null;
+
+                        $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
+                        $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
+
+                        $hasBpjsTk = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'jht') || str_contains(strtolower($i->name), 'bpjs ketenagakerjaan'))->count() > 0;
+                        $hasBpjsPen = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs pensiun'))->count() > 0;
+
+                        $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Ketenagakerjaan")->first()?->nominal ?? ($hasBpjsTk ? round($baseUpah * 0.02) : 0));
+                        $iuranPensiunKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Pensiun")->first()?->nominal ?? ($hasBpjsPen ? round($baseUpah * 0.01) : 0));
+
+                        $jkk = $hasBpjsTk ? round(((float) ($m_company?->iuran_jkk ?? 0.24) / 100) * $baseUpah) : 0;
+                        $jkm = $hasBpjsTk ? round(((float) ($m_company?->iuran_jkm ?? 0.3) / 100) * $baseUpah) : 0;
+                        $jht = $hasBpjsTk ? round(((float) ($m_company?->iuran_jht ?? 3.7) / 100) * $baseUpah) : 0;
+                        $jp = $hasBpjsPen ? round(((float) ($m_company?->iuran_jp ?? 2.0) / 100) * $baseUpah) : 0;
+
+                        $ccAcc['base'] += $baseUpah;
+                        $ccAcc['k_jam'] += $iuranKaryawan;
+                        $ccAcc['jkk'] += $jkk;
+                        $ccAcc['jkm'] += $jkm;
+                        $ccAcc['jht'] += $jht;
+                        $ccAcc['k_pen'] += $iuranPensiunKaryawan;
+                        $ccAcc['jp'] += $jp;
+                    }
+
+                    $rowNo = $no++;
+                    $qty = $itemsInCC->count();
+                    $totJamsostek = $ccAcc['k_jam'] + $ccAcc['jkk'] + $ccAcc['jkm'] + $ccAcc['jht'];
+                    $totPensiun = $ccAcc['k_pen'] + $ccAcc['jp'];
+
+                    $rows[] = [
+                        "NO" => $rowNo,
+                        "COST_CENTER" => "      " . $ccName,
+                        "JUMLAH_KARYAWAN" => $qty,
+                        "BASE_UPAH" => $ccAcc['base'],
+                        "IURAN_KARYAWAN_JAMSOSTEK" => $ccAcc['k_jam'],
+                        "IURAN_JKK_CC" => $ccAcc['jkk'],
+                        "IURAN_JKM_CC" => $ccAcc['jkm'],
+                        "IURAN_JHT_CC" => $ccAcc['jht'],
+                        "TOTAL_IURAN_JAMSOSTEK" => $totJamsostek,
+                        "IURAN_KARYAWAN_PENSIUN" => $ccAcc['k_pen'],
+                        "IURAN_JP_CC" => $ccAcc['jp'],
+                        "TOTAL_IURAN_PENSIUN" => $totPensiun,
+                    ];
+                    $htmlRows[] = [
+                        'type' => 'data',
+                        'cells' => [$rowNo, $ccName, $qty, $ccAcc['base'], $ccAcc['k_jam'], $ccAcc['jkk'], $ccAcc['jkm'], $ccAcc['jht'], $totJamsostek, $ccAcc['k_pen'], $ccAcc['jp'], $totPensiun],
+                    ];
+
+                    $st['qty'] += $qty;
+                    $st['base'] += $ccAcc['base'];
+                    $st['k_jam'] += $ccAcc['k_jam'];
+                    $st['jkk'] += $ccAcc['jkk'];
+                    $st['jkm'] += $ccAcc['jkm'];
+                    $st['jht'] += $ccAcc['jht'];
+                    $st['k_pen'] += $ccAcc['k_pen'];
+                    $st['jp'] += $ccAcc['jp'];
+                }
+
+                $subLabel = "SUB-TOTAL " . strtoupper($statusName);
+                $stTotJamsostek = $st['k_jam'] + $st['jkk'] + $st['jkm'] + $st['jht'];
+                $stTotPensiun = $st['k_pen'] + $st['jp'];
+                $rows[] = [
+                    "NO" => "", "COST_CENTER" => "   " . $subLabel,
+                    "JUMLAH_KARYAWAN" => $st['qty'], "BASE_UPAH" => $st['base'],
+                    "IURAN_KARYAWAN_JAMSOSTEK" => $st['k_jam'], "IURAN_JKK_CC" => $st['jkk'],
+                    "IURAN_JKM_CC" => $st['jkm'], "IURAN_JHT_CC" => $st['jht'],
+                    "TOTAL_IURAN_JAMSOSTEK" => $stTotJamsostek,
+                    "IURAN_KARYAWAN_PENSIUN" => $st['k_pen'], "IURAN_JP_CC" => $st['jp'],
+                    "TOTAL_IURAN_PENSIUN" => $stTotPensiun,
+                ];
+                $htmlRows[] = [
+                    'type' => 'subtotal',
+                    'cells' => ["", $subLabel, $st['qty'], $st['base'], $st['k_jam'], $st['jkk'], $st['jkm'], $st['jht'], $stTotJamsostek, $st['k_pen'], $st['jp'], $stTotPensiun],
+                ];
+
+                foreach ($st as $key => $val) {
+                    $bt[$key] += $val;
+                }
+            }
+
+            $totLabel = "TOTAL " . strtoupper($branchName);
+            $btTotJamsostek = $bt['k_jam'] + $bt['jkk'] + $bt['jkm'] + $bt['jht'];
+            $btTotPensiun = $bt['k_pen'] + $bt['jp'];
+            $rows[] = [
+                "NO" => "", "COST_CENTER" => $totLabel,
+                "JUMLAH_KARYAWAN" => $bt['qty'], "BASE_UPAH" => $bt['base'],
+                "IURAN_KARYAWAN_JAMSOSTEK" => $bt['k_jam'], "IURAN_JKK_CC" => $bt['jkk'],
+                "IURAN_JKM_CC" => $bt['jkm'], "IURAN_JHT_CC" => $bt['jht'],
+                "TOTAL_IURAN_JAMSOSTEK" => $btTotJamsostek,
+                "IURAN_KARYAWAN_PENSIUN" => $bt['k_pen'], "IURAN_JP_CC" => $bt['jp'],
+                "TOTAL_IURAN_PENSIUN" => $btTotPensiun,
+            ];
+            $htmlRows[] = [
+                'type' => 'total',
+                'cells' => ["", $totLabel, $bt['qty'], $bt['base'], $bt['k_jam'], $bt['jkk'], $bt['jkm'], $bt['jht'], $btTotJamsostek, $bt['k_pen'], $bt['jp'], $btTotPensiun],
+            ];
+            $rows[] = ["NO" => ""];
+
+            foreach ($bt as $key => $val) {
+                $grand[$key] += $val;
+            }
+        }
+
+        return [
+            'hasData' => $filteredDetails->isNotEmpty(),
+            'excelRows' => $rows,
+            'htmlRows' => $htmlRows,
+            'grandTotalCells' => [
+                $grand['qty'],
+                $grand['base'],
+                $grand['k_jam'],
+                $grand['jkk'],
+                $grand['jkm'],
+                $grand['jht'],
+                $grand['k_jam'] + $grand['jkk'] + $grand['jkm'] + $grand['jht'],
+                $grand['k_pen'],
+                $grand['jp'],
+                $grand['k_pen'] + $grand['jp'],
+            ],
+        ];
+    }
+
+    private function buildBPJSTKKaryawanData(array $ids, $branch_id): array
+    {
+        $karyawan = t_final_gaji_det::with([
+            "m_kary.m_kary_det_kartu",
+            "m_kary.m_branch",
+            "m_kary.m_subcomp.m_company",
+            "m_kary.status_nikah",
+            "t_final_gaji_det_rincian",
+            "t_final_gaji"
+        ])
+        ->whereIn("t_final_gaji_id", $ids)
+        ->when($branch_id, function ($query) use ($branch_id) {
+            return $query->whereHas('m_kary', function ($q) use ($branch_id) {
+                $q->where('m_branch_id', $branch_id);
+            });
+        })
+        ->get();
+
+        $groupedByBranch = $karyawan->groupBy(function ($item) {
+            return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
+        });
+
+        $rows = [];
+        $htmlRows = [];
+        $grand = ["upah" => 0, "i_kary" => 0, "i_pt" => 0, "total" => 0];
+        $globalNo = 1;
+
+        foreach ($groupedByBranch as $branchName => $itemsInBranch) {
+            $branchLabel = "CABANG: " . strtoupper($branchName);
+            $rows[] = [
+                "NO" => "", "NIP" => $branchLabel,
+                "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "",
+                "UPAH" => "", "IURAN_KARY" => "", "IURAN_PT" => "", "TOTAL" => ""
+            ];
+            $htmlRows[] = ['type' => 'branch', 'cells' => [$branchLabel]];
+
+            $bt = ["upah" => 0, "i_kary" => 0, "i_pt" => 0, "total" => 0];
+
+            foreach ($itemsInBranch as $row) {
+                $kary = $row->m_kary;
+                $rincian = $row->t_final_gaji_det_rincian;
+
+                if (!$rincian) continue;
+
+                $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
+                $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
+
+                $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'jht') || str_contains(strtolower($i->name), 'bpjs ketenagakerjaan'))->count() > 0;
+
+                $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Ketenagakerjaan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.02) : 0));
+
+                $m_company = $kary->m_subcomp->m_company ?? null;
+                $totalPresentasePT = $hasPotongan ? (
+                    (float) ($m_company?->iuran_jkk ?? 0.24) +
+                    (float) ($m_company?->iuran_jkm ?? 0.3) +
+                    (float) ($m_company?->iuran_jht ?? 3.7)
+                ) : 0;
+
+                $iuranPerusahaan = round(($baseUpah * $totalPresentasePT) / 100);
+                $totalIuran = $iuranKaryawan + $iuranPerusahaan;
+
+                $rowNo = $globalNo++;
+                $nip = $kary->kode ?? "-";
+                $noBpjs = $kary?->m_kary_det_kartu?->first()?->bpjs_no_ketenagakerjaan ?? "-";
+                $nama = $kary->nama_lengkap ?? "-";
+                $statusKawin = $kary->status_nikah?->value ?? "BELUM KAWIN";
+                $tglLahir = $kary?->tgl_lahir ? \Carbon\Carbon::parse($kary->tgl_lahir)->format("d-m-Y") : "-";
+
+                $rows[] = [
+                    "NO" => $rowNo,
+                    "NIP" => $nip,
+                    "NO_BPJS" => $noBpjs,
+                    "NAMA_LENGKAP" => $nama,
+                    "STATUS KAWIN" => $statusKawin,
+                    "TGL LAHIR" => $tglLahir,
+                    "UPAH TK" => $baseUpah,
+                    "IURAN_KARYAWAN" => $iuranKaryawan,
+                    "IURAN_PERUSAHAAN" => $iuranPerusahaan,
+                    "TOTAL_IURAN" => $totalIuran,
+                ];
+                $htmlRows[] = [
+                    'type' => 'data',
+                    'cells' => [$rowNo, $nip, $noBpjs, $nama, $statusKawin, $tglLahir, $baseUpah, $iuranKaryawan, $iuranPerusahaan, $totalIuran],
+                ];
+
+                $bt['upah'] += $baseUpah;
+                $bt['i_kary'] += $iuranKaryawan;
+                $bt['i_pt'] += $iuranPerusahaan;
+                $bt['total'] += $totalIuran;
+            }
+
+            $totLabel = "TOTAL " . strtoupper($branchName);
+            $rows[] = [
+                "NO" => "", "NIP" => $totLabel, "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "",
+                "UPAH" => $bt['upah'], "IURAN_KARY" => $bt['i_kary'], "IURAN_PT" => $bt['i_pt'], "TOTAL" => $bt['total']
+            ];
+            $htmlRows[] = [
+                'type' => 'total',
+                'cells' => ["", $totLabel, "", "", "", "", $bt['upah'], $bt['i_kary'], $bt['i_pt'], $bt['total']],
+            ];
+            $rows[] = ["NO" => ""];
+
+            $grand['upah'] += $bt['upah'];
+            $grand['i_kary'] += $bt['i_kary'];
+            $grand['i_pt'] += $bt['i_pt'];
+            $grand['total'] += $bt['total'];
+        }
+
+        return [
+            'hasData' => $karyawan->isNotEmpty(),
+            'excelRows' => $rows,
+            'htmlRows' => $htmlRows,
+            'grandTotalCells' => [$grand['upah'], $grand['i_kary'], $grand['i_pt'], $grand['total']],
+        ];
+    }
+
+    public function public_exportBPJSKesHtml($req)
+    {
+        try {
+            $ids = $this->parseFinalGajiIds($req->f_id);
+            if (empty($ids)) {
+                return response('<div style="padding:15px; background:#fee2e2; color:#b91c1c; border-radius:6px; font-weight:bold;">Harap memilih minimal satu periode final gaji terlebih dahulu.</div>', 422)->header('Content-Type', 'text/html');
+            }
+
+            $branch_id = $req->m_branch_id;
+            $tipe_template = $req->tipe_template ?? 'Coscentre';
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+
+            if ($tipe_template === 'Karyawan') {
+                $data = $this->buildBPJSKesKaryawanData($ids, $branch_id);
+                $headings = ["NO", "NIP", "NO BPJS KES", "NAMA KARYAWAN", "STATUS KAWIN", "TGL LAHIR", "UPAH TK", "IURAN 1% (KARY)", "IURAN 4% (PT)", "TOTAL IURAN"];
+                $aligns = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'right', 'right', 'right'];
+                $colspan = 6;
+                $title = 'LAPORAN BPJS KESEHATAN (KARYAWAN)';
+            } else {
+                $data = $this->buildBPJSKesCCData($ids, $branch_id);
+                $headings = ["NO", "COST CENTER", "JUMLAH KARYAWAN", "TOTAL UPAH", "IURAN 1% (KARYAWAN)", "IURAN 4% (PERUSAHAAN)", "TOTAL IURAN"];
+                $aligns = ['center', 'left', 'center', 'right', 'right', 'right', 'right'];
+                $colspan = 2;
+                $title = 'LAPORAN BPJS KESEHATAN (COST CENTER)';
+            }
+
+            if (!$data['hasData']) {
+                return response('<div style="padding:15px; background:#fef3c7; color:#92400e; border-radius:6px; font-weight:bold;">Tidak ada data BPJS Kesehatan yang ditemukan untuk periode dan cabang yang dipilih.</div>', 200)->header('Content-Type', 'text/html');
+            }
+
+            $html = $this->renderBpjsHtmlTable($title, $meta, $headings, $aligns, $data['htmlRows'], $data['grandTotalCells'], $colspan);
+            return response($html, 200)->header('Content-Type', 'text/html');
+        } catch (\Exception $e) {
+            return response('<div style="padding:15px; background:#fee2e2; color:#b91c1c; border-radius:6px; font-weight:bold;">Error: ' . htmlspecialchars($e->getMessage()) . ' (Line: ' . $e->getLine() . ')</div>', 500)->header('Content-Type', 'text/html');
+        }
+    }
+
+    public function public_exportBPJSTKHtml($req)
+    {
+        try {
+            $ids = $this->parseFinalGajiIds($req->f_id);
+            if (empty($ids)) {
+                return response('<div style="padding:15px; background:#fee2e2; color:#b91c1c; border-radius:6px; font-weight:bold;">Harap memilih minimal satu periode final gaji terlebih dahulu.</div>', 422)->header('Content-Type', 'text/html');
+            }
+
+            $branch_id = $req->m_branch_id;
+            $tipe_template = $req->tipe_template ?? 'Coscentre';
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+
+            if ($tipe_template === 'Karyawan') {
+                $data = $this->buildBPJSTKKaryawanData($ids, $branch_id);
+                $headings = ["NO", "NIP", "NO BPJS TK", "NAMA KARYAWAN", "STATUS KAWIN", "TGL LAHIR", "UPAH TK", "IURAN 2% (KARY)", "IURAN PT (JKK,JKM,JHT)", "TOTAL IURAN"];
+                $aligns = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'right', 'right', 'right'];
+                $colspan = 6;
+                $title = 'LAPORAN BPJS KETENAGAKERJAAN (KARYAWAN)';
+            } else {
+                $data = $this->buildBPJSTKCCData($ids, $branch_id);
+                $headings = ["NO", "COST CENTER", "JUMLAH KARYAWAN", "TOTAL UPAH", "IURAN JAMSOSTEK KARYAWAN (2%)", "JKK PERUSAHAAN", "JKM PERUSAHAAN", "JHT PERUSAHAAN", "TOTAL JAMSOSTEK", "IURAN PENSIUN KARYAWAN (1%)", "JP PERUSAHAAN", "TOT PENSIUN"];
+                $aligns = ['center', 'left', 'center', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'];
+                $colspan = 2;
+                $title = 'LAPORAN BPJS KETENAGAKERJAAN (COST CENTER)';
+            }
+
+            if (!$data['hasData']) {
+                return response('<div style="padding:15px; background:#fef3c7; color:#92400e; border-radius:6px; font-weight:bold;">Tidak ada data BPJS Ketenagakerjaan yang ditemukan untuk periode dan cabang yang dipilih.</div>', 200)->header('Content-Type', 'text/html');
+            }
+
+            $html = $this->renderBpjsHtmlTable($title, $meta, $headings, $aligns, $data['htmlRows'], $data['grandTotalCells'], $colspan);
+            return response($html, 200)->header('Content-Type', 'text/html');
+        } catch (\Exception $e) {
+            return response('<div style="padding:15px; background:#fee2e2; color:#b91c1c; border-radius:6px; font-weight:bold;">Error: ' . htmlspecialchars($e->getMessage()) . ' (Line: ' . $e->getLine() . ')</div>', 500)->header('Content-Type', 'text/html');
+        }
+    }
+
+
     public function public_exportBPJSKesCC($req)
     {
         try {
-            $f_id_raw = $req->f_id;
-            if (is_string($f_id_raw)) {
-                $decoded = json_decode($f_id_raw, true);
-                $ids = is_array($decoded) ? $decoded : explode(',', $f_id_raw);
-            } else {
-                $ids = is_array($f_id_raw) ? $f_id_raw : [$f_id_raw];
-            }
-            $ids = array_map('trim', array_filter((array) $ids));
-
+            $ids = $this->parseFinalGajiIds($req->f_id);
             $branch_id = $req->m_branch_id;
-
-            $details = t_final_gaji_det::with([
-                "m_kary.m_divisi",
-                "m_kary.status_kary",
-                "m_kary.m_branch",
-                "t_final_gaji_det_rincian",
-                "t_final_gaji"
-            ])
-            ->whereIn("t_final_gaji_id", $ids)
-            ->when($branch_id, function ($query) use ($branch_id) {
-                return $query->whereHas('m_kary', function ($q) use ($branch_id) {
-                    $q->where('m_branch_id', $branch_id);
-                });
-            })
-            ->get();
-
-            $filteredDetails = $details->filter(function ($item) {
-                return $item->m_kary?->status_kary?->group === "STATUS KARYAWAN";
-            });
-
-            $groupedByBranch = $filteredDetails->groupBy(function ($item) {
-                return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
-            });
-
-            $rows = [];
-            $no = 1;
-
-            foreach ($groupedByBranch as $branchName => $itemsInBranch) {
-                // Header Cabang
-                $rows[] = ["NO" => "", "COST_CENTER" => "CABANG: " . strtoupper($branchName), "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_1_PERSEN" => "", "IURAN_4_PERSEN" => "", "TOTAL_IURAN" => ""];
-
-                // Akumulator untuk Total per Cabang
-                $bt = ['qty' => 0, 'base' => 0, 'i1' => 0, 'i4' => 0];
-
-                $groupedByStatus = $itemsInBranch->groupBy(function ($item) {
-                    return $item->m_kary?->status_kary?->value ?? "TIDAK TERDEFINISI";
-                });
-
-                foreach ($groupedByStatus as $statusName => $itemsByStatus) {
-                    $rows[] = ["NO" => "", "COST_CENTER" => "   STATUS: " . strtoupper($statusName), "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_1_PERSEN" => "", "IURAN_4_PERSEN" => "", "TOTAL_IURAN" => ""];
-
-                    $st = ['qty' => 0, 'base' => 0, 'i1' => 0, 'i4' => 0];
-
-                    $groupedByCC = $itemsByStatus->groupBy(function ($item) {
-                        $divisiName = $item->m_kary->m_divisi->name ?? 0;
-                        $posisiId = $item->m_kary->m_posisi_id ?? 0;
-                        $level = m_level_posisi::whereHas("m_level_posisi_d", fn($q) => $q->where("m_posisi_id", $posisiId))->first();
-                        $cc = m_cost_center::whereHas("m_cost_center_d", fn($q) => $q->where("m_divisi_id", $divisiName)->where("m_level_posisi_id", $level?->id ?? 0))->first();
-                        return $cc ? $cc->cost_name : "TANPA COST CENTER";
-                    });
-
-                    foreach ($groupedByCC as $ccName => $itemsInCC) {
-                        $ccAcc = ['base' => 0, 'i1' => 0, 'i4' => 0];
-
-                        foreach ($itemsInCC as $item) {
-                            $rincian = $item->t_final_gaji_det_rincian;
-                            if (!$rincian) continue;
-
-                            $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
-                            $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
-
-                            $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs kesehatan'))->count() > 0;
-
-                            $iuran1 = (int) ($rincian->where("nama_komponen", "BPJS Kesehatan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.01) : 0));
-                            $iuran4 = $hasPotongan ? round($baseUpah * 0.04) : 0;
-
-                            $ccAcc['base'] += $baseUpah;
-                            $ccAcc['i1'] += $iuran1;
-                            $ccAcc['i4'] += $iuran4;
-                        }
-
-                        $rows[] = [
-                            "NO" => $no++,
-                            "COST_CENTER" => "      " . $ccName,
-                            "JUMLAH_KARYAWAN" => $itemsInCC->count(),
-                            "BASE_UPAH" => $ccAcc['base'],
-                            "IURAN_1_PERSEN" => $ccAcc['i1'],
-                            "IURAN_4_PERSEN" => $ccAcc['i4'],
-                            "TOTAL_IURAN" => $ccAcc['i1'] + $ccAcc['i4'],
-                        ];
-
-                        $st['qty'] += $itemsInCC->count();
-                        $st['base'] += $ccAcc['base'];
-                        $st['i1'] += $ccAcc['i1'];
-                        $st['i4'] += $ccAcc['i4'];
-                    }
-
-                    // Baris Sub-Total per Status
-                    $rows[] = [
-                        "NO" => "",
-                        "COST_CENTER" => "   SUB-TOTAL " . strtoupper($statusName),
-                        "JUMLAH_KARYAWAN" => $st['qty'],
-                        "BASE_UPAH" => $st['base'],
-                        "IURAN_1_PERSEN" => $st['i1'],
-                        "IURAN_4_PERSEN" => $st['i4'],
-                        "TOTAL_IURAN" => $st['i1'] + $st['i4'],
-                    ];
-
-                    // Tambahkan ke akumulator Cabang
-                    $bt['qty'] += $st['qty'];
-                    $bt['base'] += $st['base'];
-                    $bt['i1'] += $st['i1'];
-                    $bt['i4'] += $st['i4'];
-                }
-
-                // Baris TOTAL PER CABANG (Ditambahkan di sini)
-                $rows[] = [
-                    "NO" => "",
-                    "COST_CENTER" => "TOTAL CABANG " . strtoupper($branchName),
-                    "JUMLAH_KARYAWAN" => $bt['qty'],
-                    "BASE_UPAH" => $bt['base'],
-                    "IURAN_1_PERSEN" => $bt['i1'],
-                    "IURAN_4_PERSEN" => $bt['i4'],
-                    "TOTAL_IURAN" => $bt['i1'] + $bt['i4'],
-                ];
-
-                $rows[] = ["NO" => ""]; // Spacer
-            }
+            $data = $this->buildBPJSKesCCData($ids, $branch_id);
+            $rows = $data['excelRows'];
 
             // Penamaan File
-            $firstId = reset($ids);
-            $fileDesc = count($ids) > 1 ? "MULTIPLE-PERIODE" : ($this->find($firstId)->desc ?? "EXPORT");
-            $fileName = "export-bpjs-kes-cc-" . $fileDesc . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+            $fileName = "export-bpjs-kes-cc-" . $meta['fileDesc'] . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
 
             return Excel::download(new class (collect($rows)) implements FromCollection, WithHeadings, WithColumnFormatting {
                 protected $data;
@@ -1665,99 +2306,14 @@ class t_final_gaji extends \App\Models\BasicModels\t_final_gaji
     public function public_exportBPJSKes($req)
     {
         try {
-            // 1. Handle Multi f_id (Support string array [33,34] atau comma separated 33,34)
-            $f_id_raw = $req->f_id;
-            if (is_string($f_id_raw)) {
-                $decoded = json_decode($f_id_raw, true);
-                $ids = is_array($decoded) ? $decoded : explode(',', $f_id_raw);
-            } else {
-                $ids = is_array($f_id_raw) ? $f_id_raw : [$f_id_raw];
-            }
-            $ids = array_values(array_map('trim', array_filter((array) $ids)));
-
+            $ids = $this->parseFinalGajiIds($req->f_id);
             $branch_id = $req->m_branch_id;
-
-            // 2. Ambil data dengan Eager Loading lengkap
-            $karyawan = t_final_gaji_det::with([
-                "m_kary.m_kary_det_kartu",
-                "m_kary.m_branch",
-                "m_kary.status_nikah",
-                "t_final_gaji_det_rincian",
-                "t_final_gaji"
-            ])
-            ->whereIn("t_final_gaji_id", $ids)
-            ->when($branch_id, function ($query) use ($branch_id) {
-                return $query->whereHas('m_kary', function ($q) use ($branch_id) {
-                    $q->where('m_branch_id', $branch_id);
-                });
-            })
-            ->get();
-
-            // 3. Grouping per Branch (Cabang)
-            $groupedByBranch = $karyawan->groupBy(function ($item) {
-                return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
-            });
-
-            $rows = [];
-            $globalNo = 1;
-
-            foreach ($groupedByBranch as $branchName => $itemsInBranch) {
-                // Header Cabang
-                $rows[] = [
-                    "NO" => "", "NIP" => "CABANG: " . strtoupper($branchName), 
-                    "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "", 
-                    "UPAH" => "", "IURAN1" => "", "IURAN4" => "", "TOTAL" => ""
-                ];
-
-                // Akumulasi Total Cabang
-                $bt = ["upah" => 0, "i1" => 0, "i4" => 0, "total" => 0];
-
-                foreach ($itemsInBranch as $row) {
-                    $kary = $row->m_kary;
-                    $rincian = $row->t_final_gaji_det_rincian;
-                    
-                    if (!$rincian) continue;
-
-                    // --- Logika Perhitungan ---
-                    $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
-                    $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
-
-                    // Cek apakah karyawan memiliki potongan BPJS Kesehatan (Kondisional Iuran PT)
-                    $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs kesehatan'))->count() > 0;
-
-                    $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Kesehatan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.01) : 0));
-                    $iuranPerusahaan = $hasPotongan ? round($baseUpah * 0.04) : 0;
-                    $totalIuran = $iuranKaryawan + $iuranPerusahaan;
-
-                    $rows[] = [
-                        "NO" => $globalNo++,
-                        "NIP" => $kary->kode ?? "-",
-                        "NO_BPJS" => $kary?->m_kary_det_kartu?->first()?->bpjs_no_kesehatan ?? "-",
-                        "NAMA_LENGKAP" => $kary->nama_lengkap ?? "-",
-                        "STATUS KAWIN" => $kary->status_nikah?->value ?? "BELUM KAWIN",
-                        "TGL LAHIR" => $kary->tgl_lahir ? \Carbon\Carbon::parse($kary->tgl_lahir)->format("d-m-Y") : "-",
-                        "UPAH TK" => $baseUpah,
-                        "IURAN_1_PERSEN" => $iuranKaryawan,
-                        "IURAN_4_PERSEN" => $iuranPerusahaan,
-                        "TOTAL_IURAN" => $totalIuran,
-                    ];
-
-                    // Update Akumulasi Branch
-                    $bt['upah'] += $baseUpah; $bt['i1'] += $iuranKaryawan; $bt['i4'] += $iuranPerusahaan; $bt['total'] += $totalIuran;
-                }
-
-                // Row Total Cabang
-                $rows[] = [
-                    "NO" => "", "NIP" => "TOTAL " . strtoupper($branchName), "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "", 
-                    "UPAH" => $bt['upah'], "IURAN1" => $bt['i1'], "IURAN4" => $bt['i4'], "TOTAL" => $bt['total']
-                ];
-                $rows[] = ["NO" => ""]; // Spacer
-            }
+            $data = $this->buildBPJSKesKaryawanData($ids, $branch_id);
+            $rows = $data['excelRows'];
 
             // Penamaan File
-            $firstId = reset($ids);
-            $fileDesc = count($ids) > 1 ? "MULTIPLE-PERIODE" : ($this->find($firstId)->desc ?? "EXPORT");
-            $fileName = "export-bpjs-kes-" . $fileDesc . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+            $fileName = "export-bpjs-kes-" . $meta['fileDesc'] . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
 
             return Excel::download(new class (collect($rows)) implements FromCollection, WithHeadings, WithColumnFormatting {
                 protected $data;
@@ -1780,162 +2336,13 @@ class t_final_gaji extends \App\Models\BasicModels\t_final_gaji
     public function public_exportBPJSTKCC($req)
     {
         try {
-            // 1. Handle Multi f_id (Support string array [33,34] atau comma separated 33,34)
-            $f_id_raw = $req->f_id;
-            if (is_string($f_id_raw)) {
-                $decoded = json_decode($f_id_raw, true);
-                $ids = is_array($decoded) ? $decoded : explode(',', $f_id_raw);
-            } else {
-                $ids = is_array($f_id_raw) ? $f_id_raw : [$f_id_raw];
-            }
-            $ids = array_values(array_map('trim', array_filter((array) $ids)));
-
+            $ids = $this->parseFinalGajiIds($req->f_id);
             $branch_id = $req->m_branch_id;
+            $data = $this->buildBPJSTKCCData($ids, $branch_id);
+            $rows = $data['excelRows'];
 
-            // 2. Load Data dengan Eager Loading lengkap
-            $details = t_final_gaji_det::with([
-                "m_kary.m_divisi",
-                "m_kary.status_kary",
-                "m_kary.m_branch",
-                "m_kary.m_subcomp.m_company",
-                "t_final_gaji_det_rincian",
-                "t_final_gaji"
-            ])
-            ->whereIn("t_final_gaji_id", $ids)
-            ->when($branch_id, function ($query) use ($branch_id) {
-                return $query->whereHas('m_kary', function ($q) use ($branch_id) {
-                    $q->where('m_branch_id', $branch_id);
-                });
-            })
-            ->get();
-
-            // 3. Filter Status Karyawan
-            $filteredDetails = $details->filter(function ($item) {
-                return $item->m_kary?->status_kary?->group === "STATUS KARYAWAN";
-            });
-
-            // 4. Grouping Utama: BRANCH (Cabang)
-            $groupedByBranch = $filteredDetails->groupBy(function ($item) {
-                return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
-            });
-
-            $rows = [];
-            $no = 1;
-
-            foreach ($groupedByBranch as $branchName => $itemsInBranch) {
-                // Header Cabang
-                $rows[] = [
-                    "NO" => "", "COST_CENTER" => "CABANG: " . strtoupper($branchName), 
-                    "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_KARYAWAN_JAMSOSTEK" => "", 
-                    "IURAN_JKK_CC" => "", "IURAN_JKM_CC" => "", "IURAN_JHT_CC" => "", 
-                    "TOTAL_IURAN_JAMSOSTEK" => "", "IURAN_KARYAWAN_PENSIUN" => "", 
-                    "IURAN_JP_CC" => "", "TOTAL_IURAN_PENSIUN" => ""
-                ];
-
-                // Akumulasi Total Cabang
-                $bt = ["qty" => 0, "base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
-
-                // Grouping Kedua: Status Karyawan
-                $groupedByStatus = $itemsInBranch->groupBy(function ($item) {
-                    return $item->m_kary?->status_kary?->value ?? "TIDAK TERDEFINISI";
-                });
-
-                foreach ($groupedByStatus as $statusName => $itemsByStatus) {
-                    $rows[] = [
-                        "NO" => "", "COST_CENTER" => "   STATUS: " . strtoupper($statusName), 
-                        "JUMLAH_KARYAWAN" => "", "BASE_UPAH" => "", "IURAN_KARYAWAN_JAMSOSTEK" => "", 
-                        "IURAN_JKK_CC" => "", "IURAN_JKM_CC" => "", "IURAN_JHT_CC" => "", 
-                        "TOTAL_IURAN_JAMSOSTEK" => "", "IURAN_KARYAWAN_PENSIUN" => "", 
-                        "IURAN_JP_CC" => "", "TOTAL_IURAN_PENSIUN" => ""
-                    ];
-
-                    $st = ["qty" => 0, "base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
-
-                    // Grouping Ketiga: Cost Center
-                    $groupedByCC = $itemsByStatus->groupBy(function ($item) {
-                        //$divisiId = $item->m_kary->m_divisi_id ?? 0;
-                        $divisiId = $item->m_kary->m_divisi->name ?? 0;
-                        $posisiId = $item->m_kary->m_posisi_id ?? 0;
-                        $level = m_level_posisi::whereHas("m_level_posisi_d", fn($q) => $q->where("m_posisi_id", $posisiId))->first();
-                        $cc = m_cost_center::whereHas("m_cost_center_d", fn($q) => $q->where("m_divisi_id", $divisiId)->where("m_level_posisi_id", $level?->id ?? 0))->first();
-                        return $cc ? $cc->cost_name : "TANPA COST CENTER";
-                    });
-
-                    foreach ($groupedByCC as $ccName => $itemsInCC) {
-                        $ccAcc = ["base" => 0, "k_jam" => 0, "jkk" => 0, "jkm" => 0, "jht" => 0, "k_pen" => 0, "jp" => 0];
-
-                        foreach ($itemsInCC as $item) {
-                            $rincian = $item->t_final_gaji_det_rincian;
-                            if (!$rincian) continue;
-                            $m_company = $item->m_kary->m_subcomp->m_company ?? null;
-
-                            $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
-                            $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
-
-                            // Cek keberadaan potongan karyawan untuk iuran perusahaan kondisional
-                            $hasBpjsTk = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'jht') || str_contains(strtolower($i->name), 'bpjs ketenagakerjaan'))->count() > 0;
-                            $hasBpjsPen = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'bpjs pensiun'))->count() > 0;
-
-                            $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Ketenagakerjaan")->first()?->nominal ?? ($hasBpjsTk ? round($baseUpah * 0.02) : 0));
-                            $iuranPensiunKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Pensiun")->first()?->nominal ?? ($hasBpjsPen ? round($baseUpah * 0.01) : 0));
-
-                            $jkk = $hasBpjsTk ? round(((float) ($m_company?->iuran_jkk ?? 0.24) / 100) * $baseUpah) : 0;
-                            $jkm = $hasBpjsTk ? round(((float) ($m_company?->iuran_jkm ?? 0.3) / 100) * $baseUpah) : 0;
-                            $jht = $hasBpjsTk ? round(((float) ($m_company?->iuran_jht ?? 3.7) / 100) * $baseUpah) : 0;
-                            $jp = $hasBpjsPen ? round(((float) ($m_company?->iuran_jp ?? 2.0) / 100) * $baseUpah) : 0;
-
-                            $ccAcc['base'] += $baseUpah; $ccAcc['k_jam'] += $iuranKaryawan; $ccAcc['jkk'] += $jkk;
-                            $ccAcc['jkm'] += $jkm; $ccAcc['jht'] += $jht; $ccAcc['k_pen'] += $iuranPensiunKaryawan; $ccAcc['jp'] += $jp;
-                        }
-
-                        $rows[] = [
-                            "NO" => $no++,
-                            "COST_CENTER" => "      " . $ccName,
-                            "JUMLAH_KARYAWAN" => $itemsInCC->count(),
-                            "BASE_UPAH" => $ccAcc['base'],
-                            "IURAN_KARYAWAN_JAMSOSTEK" => $ccAcc['k_jam'],
-                            "IURAN_JKK_CC" => $ccAcc['jkk'],
-                            "IURAN_JKM_CC" => $ccAcc['jkm'],
-                            "IURAN_JHT_CC" => $ccAcc['jht'],
-                            "TOTAL_IURAN_JAMSOSTEK" => $ccAcc['k_jam'] + $ccAcc['jkk'] + $ccAcc['jkm'] + $ccAcc['jht'],
-                            "IURAN_KARYAWAN_PENSIUN" => $ccAcc['k_pen'],
-                            "IURAN_JP_CC" => $ccAcc['jp'],
-                            "TOTAL_IURAN_PENSIUN" => $ccAcc['k_pen'] + $ccAcc['jp'],
-                        ];
-
-                        $st['qty'] += $itemsInCC->count(); $st['base'] += $ccAcc['base']; $st['k_jam'] += $ccAcc['k_jam']; 
-                        $st['jkk'] += $ccAcc['jkk']; $st['jkm'] += $ccAcc['jkm']; $st['jht'] += $ccAcc['jht']; 
-                        $st['k_pen'] += $ccAcc['k_pen']; $st['jp'] += $ccAcc['jp'];
-                    }
-
-                    $rows[] = [
-                        "NO" => "", "COST_CENTER" => "   SUB-TOTAL " . strtoupper($statusName), 
-                        "JUMLAH_KARYAWAN" => $st['qty'], "BASE_UPAH" => $st['base'], 
-                        "IURAN_KARYAWAN_JAMSOSTEK" => $st['k_jam'], "IURAN_JKK_CC" => $st['jkk'], 
-                        "IURAN_JKM_CC" => $st['jkm'], "IURAN_JHT_CC" => $st['jht'], 
-                        "TOTAL_IURAN_JAMSOSTEK" => $st['k_jam'] + $st['jkk'] + $st['jkm'] + $st['jht'], 
-                        "IURAN_KARYAWAN_PENSIUN" => $st['k_pen'], "IURAN_JP_CC" => $st['jp'], 
-                        "TOTAL_IURAN_PENSIUN" => $st['k_pen'] + $st['jp'],
-                    ];
-
-                    foreach($st as $key => $val) { $bt[$key] += $val; }
-                }
-
-                $rows[] = [
-                    "NO" => "", "COST_CENTER" => "TOTAL " . strtoupper($branchName), 
-                    "JUMLAH_KARYAWAN" => $bt['qty'], "BASE_UPAH" => $bt['base'], 
-                    "IURAN_KARYAWAN_JAMSOSTEK" => $bt['k_jam'], "IURAN_JKK_CC" => $bt['jkk'], 
-                    "IURAN_JKM_CC" => $bt['jkm'], "IURAN_JHT_CC" => $bt['jht'], 
-                    "TOTAL_IURAN_JAMSOSTEK" => $bt['k_jam'] + $bt['jkk'] + $bt['jkm'] + $bt['jht'], 
-                    "IURAN_KARYAWAN_PENSIUN" => $bt['k_pen'], "IURAN_JP_CC" => $bt['jp'], 
-                    "TOTAL_IURAN_PENSIUN" => $bt['k_pen'] + $bt['jp'],
-                ];
-                $rows[] = ["NO" => ""]; 
-            }
-
-            $firstId = reset($ids);
-            $fileDesc = count($ids) > 1 ? "MULTIPLE-PERIODE" : ($this->find($firstId)->desc ?? "EXPORT");
-            $fileName = "export-tk-cc-" . $fileDesc . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+            $fileName = "export-tk-cc-" . $meta['fileDesc'] . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
 
             return Excel::download(new class (collect($rows)) implements FromCollection, WithHeadings, WithColumnFormatting {
                 protected $data;
@@ -1958,110 +2365,13 @@ class t_final_gaji extends \App\Models\BasicModels\t_final_gaji
     public function public_exportBPJSTK($req)
     {
         try {
-            // 1. Handle Multi f_id (Support string array [33,34] atau comma separated 33,34)
-            $f_id_raw = $req->f_id;
-            if (is_string($f_id_raw)) {
-                $decoded = json_decode($f_id_raw, true);
-                $ids = is_array($decoded) ? $decoded : explode(',', $f_id_raw);
-            } else {
-                $ids = is_array($f_id_raw) ? $f_id_raw : [$f_id_raw];
-            }
-            $ids = array_values(array_map('trim', array_filter((array) $ids)));
-
+            $ids = $this->parseFinalGajiIds($req->f_id);
             $branch_id = $req->m_branch_id;
+            $data = $this->buildBPJSTKKaryawanData($ids, $branch_id);
+            $rows = $data['excelRows'];
 
-            // 2. Ambil data dengan Eager Loading lengkap
-            $karyawan = t_final_gaji_det::with([
-                "m_kary.m_kary_det_kartu",
-                "m_kary.m_branch",
-                "m_kary.m_subcomp.m_company",
-                "m_kary.status_nikah",
-                "t_final_gaji_det_rincian",
-                "t_final_gaji"
-            ])
-            ->whereIn("t_final_gaji_id", $ids)
-            ->when($branch_id, function ($query) use ($branch_id) {
-                return $query->whereHas('m_kary', function ($q) use ($branch_id) {
-                    $q->where('m_branch_id', $branch_id);
-                });
-            })
-            ->get();
-
-            // 3. Grouping per Branch (Cabang)
-            $groupedByBranch = $karyawan->groupBy(function ($item) {
-                return $item->m_kary?->m_branch?->name ?? 'CABANG TIDAK TERDEFINISI';
-            });
-
-            $rows = [];
-            $globalNo = 1;
-
-            foreach ($groupedByBranch as $branchName => $itemsInBranch) {
-                // Header Cabang
-                $rows[] = [
-                    "NO" => "", "NIP" => "CABANG: " . strtoupper($branchName), 
-                    "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "", 
-                    "UPAH" => "", "IURAN_KARY" => "", "IURAN_PT" => "", "TOTAL" => ""
-                ];
-
-                // Akumulasi Total Cabang
-                $bt = ["upah" => 0, "i_kary" => 0, "i_pt" => 0, "total" => 0];
-
-                foreach ($itemsInBranch as $row) {
-                    $kary = $row->m_kary;
-                    $rincian = $row->t_final_gaji_det_rincian;
-                    
-                    if (!$rincian) continue;
-
-                    // --- Logika Perhitungan ---
-                    $komponenBPJS = ["gaji_pokok", "tunjangan_produktifitas", "tunjangan_posisi", "tunjangan_transport", "tunjangan_fungsional"];
-                    $baseUpah = (int) $rincian->whereIn("name", $komponenBPJS)->sum("value");
-
-                    // Cek apakah karyawan memiliki potongan BPJS TK (Kondisional Iuran PT)
-                    $hasPotongan = $rincian->where('factor', '-')->filter(fn($i) => str_contains(strtolower($i->name), 'jht') || str_contains(strtolower($i->name), 'bpjs ketenagakerjaan'))->count() > 0;
-
-                    // Iuran Karyawan (2%)
-                    $iuranKaryawan = (int) ($rincian->where("nama_komponen", "BPJS Ketenagakerjaan")->first()?->nominal ?? ($hasPotongan ? round($baseUpah * 0.02) : 0));
-                    
-                    // Iuran Perusahaan (JKK + JKM + JHT)
-                    $m_company = $kary->m_subcomp->m_company ?? null;
-                    $totalPresentasePT = $hasPotongan ? (
-                        (float) ($m_company?->iuran_jkk ?? 0.24) +
-                        (float) ($m_company?->iuran_jkm ?? 0.3) +
-                        (float) ($m_company?->iuran_jht ?? 3.7)
-                    ) : 0;
-
-                    $iuranPerusahaan = round(($baseUpah * $totalPresentasePT) / 100);
-                    $totalIuran = $iuranKaryawan + $iuranPerusahaan;
-
-                    $rows[] = [
-                        "NO" => $globalNo++,
-                        "NIP" => $kary->kode ?? "-",
-                        "NO_BPJS" => $kary?->m_kary_det_kartu?->first()?->bpjs_no_ketenagakerjaan ?? "-",
-                        "NAMA_LENGKAP" => $kary->nama_lengkap ?? "-",
-                        "STATUS KAWIN" => $kary->status_nikah?->value ?? "BELUM KAWIN",
-                        "TGL LAHIR" => $kary->tgl_lahir ? \Carbon\Carbon::parse($kary->tgl_lahir)->format("d-m-Y") : "-",
-                        "UPAH TK" => $baseUpah,
-                        "IURAN_KARYAWAN" => $iuranKaryawan,
-                        "IURAN_PERUSAHAAN" => $iuranPerusahaan,
-                        "TOTAL_IURAN" => $totalIuran,
-                    ];
-
-                    // Update Akumulasi Branch
-                    $bt['upah'] += $baseUpah; $bt['i_kary'] += $iuranKaryawan; $bt['i_pt'] += $iuranPerusahaan; $bt['total'] += $totalIuran;
-                }
-
-                // Row Total Cabang
-                $rows[] = [
-                    "NO" => "", "NIP" => "TOTAL " . strtoupper($branchName), "NO_BPJS" => "", "NAMA" => "", "STATUS" => "", "TGL_LAHIR" => "", 
-                    "UPAH" => $bt['upah'], "IURAN_KARY" => $bt['i_kary'], "IURAN_PT" => $bt['i_pt'], "TOTAL" => $bt['total']
-                ];
-                $rows[] = ["NO" => ""]; // Spacer
-            }
-
-            // Penamaan File
-            $firstId = reset($ids);
-            $fileDesc = count($ids) > 1 ? "MULTIPLE-PERIODE" : ($this->find($firstId)->desc ?? "EXPORT");
-            $fileName = "export-bpjs-tk-" . $fileDesc . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
+            $meta = $this->getBpjsMeta($ids, $branch_id);
+            $fileName = "export-bpjs-tk-" . $meta['fileDesc'] . "-" . \Carbon\Carbon::now()->format("YmdHis") . ".xlsx";
 
             return Excel::download(new class (collect($rows)) implements FromCollection, WithHeadings, WithColumnFormatting {
                 protected $data;

@@ -20,7 +20,7 @@ const tsId = `ts=` + (Date.parse(new Date()))
 
 // ------------------------------ PERSIAPAN
 onBeforeMount(() => {
-  document.title = 'Laporan Slip Gaji'
+  document.title = 'Report BPJS Kesehatan'
 })
 
 //  @if( $id )------------------- VALUES FORM ! PENTING JANGAN DIHAPUS
@@ -40,7 +40,9 @@ const checkedState = ref()
 // })
 const values = reactive({
   tipe: 'excel',
+  tipe_template: 'Coscentre',
   f_id: null,
+  m_branch_id: null,
   m_kary_id: store.user?.data?.m_kary_id || null,
   m_kary: {
     nama_lengkap: store.user?.data?.name || ''
@@ -50,59 +52,70 @@ const values = reactive({
 // console.log(values)
 
 const onGenerate = async () => {
-  if (values.tipe === null) {
+  if (!values.tipe) {
     swal.fire({
       icon: 'error',
       text: 'Harap Memilih Tipe Export Dahulu!',
     })
     return
   }
-  // if(!values.m_kary_id){
-  //   swal.fire({
-  //     icon: 'error',
-  //     text: 'Pilih NIK Terlebih Dahulu!',
-  //   })
-  //   return
-  // }
+  if (!values.f_id || (Array.isArray(values.f_id) && values.f_id.length === 0)) {
+    swal.fire({
+      icon: 'warning',
+      text: 'Harap memilih minimal satu periode final gaji terlebih dahulu!',
+    })
+    return
+  }
+
   const tempGet = []
   isRequesting.value = true
-  if (values.tipe) {
-    // if (values.tipe?.toLowerCase() === 'excel') {
-    //   tempGet.push(`export=xls`)
-    // } else
-      if (values.tipe?.toLowerCase() === 'pdf') {
-      tempGet.push()
-    }
-  }
-  if (values.periode_from) {
-    let tempYear = values.periode_from.split('/')[2]
-    let tempMonth = values.periode_from.split('/')[1]
-    let tempDay = values.periode_from.split('/')[0]
-    tempGet.push(`periode_from=${tempYear}-${tempMonth}-${tempDay}`)
-  }
-  if (values.periode_to) {
-    let tempYear2 = values.periode_to.split('/')[2]
-    let tempMonth2 = values.periode_to.split('/')[1]
-    let tempDay2 = values.periode_to.split('/')[0]
-    tempGet.push(`periode_to=${tempYear2}-${tempMonth2}-${tempDay2}`)
-  }
-  if (values.f_id) {
-    tempGet.push(`f_id=${values.f_id}`)
-  }
+
+  const finalIds = Array.isArray(values.f_id) ? values.f_id.join(',') : values.f_id
+  tempGet.push(`f_id=${finalIds}`)
+
   if (values.m_branch_id) {
     tempGet.push(`m_branch_id=${values.m_branch_id}`)
   }
-  if (values.m_kary_id) {
-    tempGet.push(`m_kary_id=${values.m_kary_id}`)
-  }
+
+  const tipeTemplate = values.tipe_template || 'Coscentre'
+  tempGet.push(`tipe_template=${encodeURIComponent(tipeTemplate)}`)
+
   const paramsGet = tempGet.join("&")
-  if (values.tipe_template === 'Karyawan') {
+
+  if (values.tipe?.toLowerCase() === 'html') {
+    try {
+      const response = await fetch(`${store.server.url_backend}/public/t_final_gaji/exportBPJSKesHtml?${paramsGet}`, {
+        headers: {
+          Authorization: `${store.user.token_type} ${store.user.token}`
+        }
+      })
+      const htmlText = await response.text()
+      if (!response.ok) {
+        const cleanMsg = htmlText.replace(/<[^>]*>/g, '').trim()
+        throw new Error(cleanMsg || 'Gagal mengambil tampilan laporan HTML')
+      }
+      exportHtml.value = true
+      const targetDiv = document.getElementById('exportTable')
+      if (targetDiv) {
+        targetDiv.innerHTML = htmlText
+      }
+    } catch (err) {
+      swal.fire({
+        icon: 'error',
+        text: err?.message || 'Terjadi kesalahan saat memuat laporan'
+      })
+    } finally {
+      isRequesting.value = false
+    }
+  } else {
     exportHtml.value = false
-    window.open(`${store.server.url_backend}/public/t_final_gaji/exportBPJSKes` + '?' + paramsGet)
-  }else {
-    window.open(`${store.server.url_backend}/public/t_final_gaji/exportBPJSKesCC` + '?' + paramsGet)
+    if (tipeTemplate === 'Karyawan') {
+      window.open(`${store.server.url_backend}/public/t_final_gaji/exportBPJSKes?${paramsGet}`)
+    } else {
+      window.open(`${store.server.url_backend}/public/t_final_gaji/exportBPJSKesCC?${paramsGet}`)
+    }
+    isRequesting.value = false
   }
-  isRequesting.value = false
 }
 
 //  @endif -------------------------------------------------END

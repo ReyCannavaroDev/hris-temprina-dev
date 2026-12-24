@@ -23,7 +23,7 @@
             :check="false"
 
             label=""
-            :options="['excel']"
+            :options="['excel', 'html']"
             placeholder="Pilih Tipe Export"
             valueField="key"
             displayField="key"
