@@ -443,6 +443,7 @@ class Helper
         $trx_creator_id = @$config["trx_creator_id"];
         //target default_user_id approval
         $target_id = @$config["target_id"];
+        $force_target = !empty($config["force_target"]);
 
         // dd($config);
 
@@ -634,7 +635,9 @@ class Helper
                     "m_comp_id" => $d->m_comp_id ?? null,
                     "m_subcomp_id" => $d->m_subcomp_id ?? null,
                     "m_branch_id" => $d->m_branch_id ?? $trx_branch_id,
-                    "default_users_id" => $d->default_users_id ?? $user_atasan_id,
+                    "default_users_id" => ($force_target && !empty($user_atasan_id))
+                        ? $user_atasan_id
+                        : ($d->default_users_id ?? $user_atasan_id),
                     "is_full" => $d->is_full,
                     "is_skip" => $d->is_skip,
                     "assigned_at" => $this->timestamp,

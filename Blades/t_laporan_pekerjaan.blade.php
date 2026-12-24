@@ -28,6 +28,53 @@
       </div>
     </template>
   </TableApi>
+  @verbatim
+  <div v-show="modalOpen" class="fixed inset-0 flex items-center justify-center z-50">
+    <div class="modal-overlay fixed inset-0 bg-black opacity-50"></div>
+    <div class="modal-container bg-white w-[70%] mx-auto rounded shadow-lg z-50 overflow-y-auto">
+      <div class="modal-content py-4 text-left px-6">
+        <div class="modal-header flex items-center justify-between flex-wrap">
+          <div class="flex items-center">
+            <h3 class="text-xl font-semibold ml-2">Log Approval
+              <span v-if="!dataLog?.items?.length" class="!text-red-600"> | Belum ada log approval</span>
+            </h3>
+          </div>
+        </div>
+        <div v-if="dataLog?.items?.length" class="modal-body">
+          <table class="w-[100%] my-3 border">
+            <thead>
+              <tr class="border">
+                <td class="border px-2 py-1 font-medium">Urutan</td>
+                <td class="border px-2 py-1 font-medium">Nomor Transaksi</td>
+                <td class="border px-2 py-1 font-medium">Tipe Aksi</td>
+                <td class="border px-2 py-1 font-medium">Target</td>
+                <td class="border px-2 py-1 font-medium">Tanggal Aksi</td>
+                <td class="border px-2 py-1 font-medium">User Aksi</td>
+                <td class="border px-2 py-1 font-medium">Catatan</td>
+              </tr>
+            </thead>
+            <tr class="border" v-for="(d, i) in dataLog?.items" :key="i">
+              <td class="border px-2 py-1">{{ i + 1 }}</td>
+              <td class="border px-2 py-1">{{ d.trx_nomor ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_type ?? '-' }}</td>
+              <td class="border px-2 py-1">
+                {{ Array.isArray(d.target_approval) ? (d.target_approval[0] ?? '-') : (d.target_approval ?? '-') }}
+              </td>
+              <td class="border px-2 py-1">{{ d.action_at ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_user ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_note ?? '-' }}</td>
+            </tr>
+          </table>
+        </div>
+        <div class="modal-footer flex justify-end mt-2">
+          <button type="button" @click="closeModal" class="modal-button bg-yellow-500 hover:bg-yellow-600 text-white font-semibold ml-2 px-2 py-1 rounded-sm">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  @endverbatim
 </div>
 @else
 
@@ -643,6 +690,14 @@
       <!-- FORM END -->
 
       <div class="flex justify-end gap-4">
+        <button
+          v-show="route.params.id !== 'create' && (route.query.is_approval || !['DRAFT', 'POSTED'].includes((values.status || '').toUpperCase()))"
+          type="button"
+          @click="openModal(values?.id ?? route.params.id)"
+          class="mt-2 bg-gray-700 hover:bg-gray-800 text-white px-[24px] py-[12px] rounded-[6px]"
+        >
+          <icon fa="table" size="sm" /> Log Approval
+        </button>
         <button v-show="route.query.is_approval" class="mt-2 bg-green-500 text-white hover:bg-green-600 px-[36.5px] py-[12px] rounded-[6px]" @click="onProcess('approve')">
         Approve
       </button>
@@ -663,6 +718,51 @@
 
   </div>
 
+  <div v-show="modalOpen" class="fixed inset-0 flex items-center justify-center z-50">
+    <div class="modal-overlay fixed inset-0 bg-black opacity-50"></div>
+    <div class="modal-container bg-white w-[70%] mx-auto rounded shadow-lg z-50 overflow-y-auto">
+      <div class="modal-content py-4 text-left px-6">
+        <div class="modal-header flex items-center justify-between flex-wrap">
+          <div class="flex items-center">
+            <h3 class="text-xl font-semibold ml-2">Log Approval
+              <span v-if="!dataLog?.items?.length" class="!text-red-600"> | Belum ada log approval</span>
+            </h3>
+          </div>
+        </div>
+        <div v-if="dataLog?.items?.length" class="modal-body">
+          <table class="w-[100%] my-3 border">
+            <thead>
+              <tr class="border">
+                <td class="border px-2 py-1 font-medium">Urutan</td>
+                <td class="border px-2 py-1 font-medium">Nomor Transaksi</td>
+                <td class="border px-2 py-1 font-medium">Tipe Aksi</td>
+                <td class="border px-2 py-1 font-medium">Target</td>
+                <td class="border px-2 py-1 font-medium">Tanggal Aksi</td>
+                <td class="border px-2 py-1 font-medium">User Aksi</td>
+                <td class="border px-2 py-1 font-medium">Catatan</td>
+              </tr>
+            </thead>
+            <tr class="border" v-for="(d, i) in dataLog?.items" :key="i">
+              <td class="border px-2 py-1">{{ i + 1 }}</td>
+              <td class="border px-2 py-1">{{ d.trx_nomor ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_type ?? '-' }}</td>
+              <td class="border px-2 py-1">
+                {{ Array.isArray(d.target_approval) ? (d.target_approval[0] ?? '-') : (d.target_approval ?? '-') }}
+              </td>
+              <td class="border px-2 py-1">{{ d.action_at ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_user ?? '-' }}</td>
+              <td class="border px-2 py-1">{{ d.action_note ?? '-' }}</td>
+            </tr>
+          </table>
+        </div>
+        <div class="modal-footer flex justify-end mt-2">
+          <button type="button" @click="closeModal" class="modal-button bg-yellow-500 hover:bg-yellow-600 text-white font-semibold ml-2 px-2 py-1 rounded-sm">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
 </div>
 

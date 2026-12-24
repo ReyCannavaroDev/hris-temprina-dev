@@ -165,17 +165,37 @@ class t_laporan_pekerjaan extends \App\Models\BasicModels\t_laporan_pekerjaan
     public function custom_send_approval()
     {
         $data = $this->find(req("id"));
-        $target_id = $data->request_id;
-
-        if(!$target_id){
+        if (!$data) {
             return $this->helper->customResponse(
-                "User tidak ditemukan",
-                400
+                "Data laporan pekerjaan tidak ditemukan",
+                404
             );
         }
 
-        // dd(default_users::where('m_kary_id', $target_id)->first());
-        $user_target = $target_id ? default_users::where('m_kary_id', $target_id)->first()?->id : null;
+        $target_id = $data->request_id;
+        if (empty($target_id) && !empty($data->t_pengajuan_pekerjaan_id)) {
+            $target_id = \DB::table('t_pengajuan_pekerjaan')
+                ->where('id', $data->t_pengajuan_pekerjaan_id)
+                ->value('request_id');
+        }
+
+        if (!$target_id) {
+            return $this->helper->customResponse(
+                "User pemohon (yang mendapat pelayanan) belum dipilih",
+                422
+            );
+        }
+
+        $user_target = default_users::where('m_kary_id', $target_id)
+            ->where('is_active', true)
+            ->value('id');
+
+        if (!$user_target) {
+            return $this->helper->customResponse(
+                "Akun user aktif untuk karyawan pemohon (yang mendapat pelayanan) tidak ditemukan",
+                422
+            );
+        }
 
         $app = $this->createAppTicket(req("id"), $user_target);
         if (!$app) {
@@ -213,6 +233,7 @@ class t_laporan_pekerjaan extends \App\Models\BasicModels\t_laporan_pekerjaan
             "trx_date" => Date("Y-m-d"),
             "trx_creator_id" => $trx->creator_id ?? auth()->user()->id,
             "target_id" => $target_id,
+            "force_target" => true,
         ];
 
         $app = $this->helper->approvalCreateTicket($conf);
@@ -277,9 +298,8 @@ class t_laporan_pekerjaan extends \App\Models\BasicModels\t_laporan_pekerjaan
         $conf = [
             "trx_id" => $req->id ?? 0,
             "trx_table" => $this->getTable(),
-            "trx_name" => \Str::title('Pengajuan '. self::FORM_NAME),
         ];
-        $data = $this->approval->log($conf);
+        $data = $this->helper->approvalLog($conf);
         return response($data);
     }
 

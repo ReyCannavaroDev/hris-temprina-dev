@@ -36,6 +36,38 @@ const is_approval = route.query.is_approval ? true : false
 const is_to_upload = route.query.is_to_upload ? true : false
 let isApproved = ref(false)
 let isFinish = ref(false)
+let modalOpen = ref(false)
+let dataLog = reactive({ items: [] })
+
+function openModal(id) {
+  dataLog.items = []
+  modalOpen.value = true
+  loadLog(id)
+}
+
+function closeModal() {
+  dataLog.items = []
+  modalOpen.value = false
+}
+
+async function loadLog(id) {
+  try {
+    const targetId = id || route.params?.id || 0
+    const url = `${store.server.url_backend}/operation${endpointApi}/app_log?id=${targetId}`
+    const res = await fetch(url, {
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `${store.user.token_type} ${store.user.token}`
+      },
+    })
+    if (!res.ok) throw new Error("Failed when trying to read data")
+    const result = await res.json()
+    dataLog.items = Array.isArray(result) ? result : (result?.data ?? [])
+  } catch (err) {
+    console.error('Error loadLog:', err)
+    dataLog.items = []
+  }
+}
 
 const ratingLabels = {
   1: '1/5 - Sangat Kurang',
@@ -569,6 +601,15 @@ const landing = reactive({
             apiTable.value.reload()
           }
         })
+      }
+    },
+    {
+      icon: 'table',
+      title: "Log Approval",
+      class: 'bg-gray-700 rounded-lg text-white',
+      show: (row) => !['DRAFT', 'POSTED'].includes((row['status'] || '').toUpperCase()) && (data.can_read || currentMenu?.can_read),
+      click(row) {
+        openModal(row.id)
       }
     }
 
