@@ -5344,7 +5344,20 @@ class m_kary extends \App\Models\BasicModels\m_kary
 
     public function custom_canOutScope()
     {
-        $data = $this->findOrFail(auth()->user()->m_kary_id);
+        $karyId = auth()->user()?->m_kary_id;
+        if (!$karyId) {
+            return response()->json([
+                "can_outscope" => false
+            ]);
+        }
+
+        $data = $this->find($karyId);
+        if (!$data) {
+            return response()->json([
+                "can_outscope" => false
+            ]);
+        }
+
         $now = Carbon::now();
 
         if ($data->can_outscope === true) {
@@ -5362,7 +5375,7 @@ class m_kary extends \App\Models\BasicModels\m_kary
 
             if ($perdin) {
                 return response()->json([
-                    "can_outscope" => $perdin ?? false
+                    "can_outscope" => true
                 ]);
             }
 
@@ -5373,7 +5386,7 @@ class m_kary extends \App\Models\BasicModels\m_kary
                 ->exists();
 
             return response()->json([
-                "can_outscope" => $perdin || $ijin
+                "can_outscope" => (bool) ($perdin || $cuti)
             ]);
         }
     }

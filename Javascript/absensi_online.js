@@ -44,7 +44,7 @@ const listTahun = [];
 const tempmonth = tempDate.getMonth() + 1;
 const tempyear = tempDate.getFullYear();
 
-const dataOsc = reactive({})
+const dataOsc = reactive({ can_outscope: false })
 onBeforeMount(async () => {
   const params = new URLSearchParams({})
   const endpoint = `${store.server.url_backend}/operation/m_kary/canOutScope?${params.toString()}`
@@ -56,11 +56,16 @@ onBeforeMount(async () => {
         Authorization: `${store.user.token_type} ${store.user.token}`
       }
     })
+    if (!response.ok) {
+      dataOsc.can_outscope = false
+      return
+    }
     const result = await response.json()
-    Object.assign(dataOsc, result)
+    Object.assign(dataOsc, result, { can_outscope: Boolean(result?.can_outscope) })
 
     console.log('cek',result)
   } catch (err) {
+    dataOsc.can_outscope = false
     console.error(err)
   }
 })
@@ -186,11 +191,11 @@ let captureTimer = null;  // Menyimpan timer capture
 async function capture() {
   try {
 
-    if (dataOsc?.can_outscope === false) {
+    if (form.distance_check !== true && dataOsc.can_outscope !== true) {
       swal.fire({
         icon: 'error',
         title: 'Akses Ditolak',
-        text: 'Anda tidak berada di area yang ditentukan'
+        text: form.denied_message || 'Anda berada di luar area yang ditentukan (Out Scope) dan tidak memiliki izin absen luar scope.'
       })
       return
     }
@@ -455,6 +460,17 @@ async function postAttend() {
             `}
           </div>
         `
+      });
+      return;
+    }
+
+    await getDistance(coordsLocation.value.latitude, coordsLocation.value.longitude);
+
+    if (form.distance_check !== true && dataOsc.can_outscope !== true) {
+      swal.fire({
+        icon: 'error',
+        title: 'Akses Ditolak',
+        text: form.denied_message || 'Anda berada di luar area yang ditentukan (Out Scope) dan tidak memiliki izin absen luar scope.'
       });
       return;
     }

@@ -1148,6 +1148,20 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             );
         }
 
+        // 2b. Validasi Scope (GPS / IP Kantor) dan Izin Out-Scope
+        $scopeEval = $this->evaluateScope($kary_id, $req->lat, $req->long);
+        $clientIp = $scopeEval['clientIp'];
+        $deniedInfo = $scopeEval['deniedInfo'];
+        $distance = $scopeEval['distance'];
+        $ipLokasi = $scopeEval['ipLokasi'];
+
+        if (!$scopeEval['onScope'] && !$this->canEmployeeOutScope($kary_id, $now)) {
+            $denyMsg = $deniedInfo
+                ? "Checkin ditolak: Alamat IP Anda ({$clientIp}) ditolak dan Anda tidak memiliki izin absen di luar area (Out Scope)."
+                : "Checkin ditolak: Anda berada di luar area/IP kantor (Out Scope) dan tidak memiliki izin absen di luar area.";
+            return $this->helper->customResponse($denyMsg, 422);
+        }
+
         // 3. Proses Upload Gambar
         if ($req->hasFile('foto')) {
             $file = $req->file('foto');
@@ -1194,14 +1208,6 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         // 4. Simpan ke DB beserta snapshot jadwal & jam kerja
         DB::beginTransaction();
         try {
-            $clientIp = request()->header('X-Forwarded-For') 
-                ? trim(explode(',', request()->header('X-Forwarded-For'))[0])
-                : (request()->header('CF-Connecting-IP') ?: request()->ip());
-
-            $deniedInfo = $kary_id ? $this->isClientIpDenied($kary_id, $clientIp) : false;
-            $distance = (!$deniedInfo && $kary_id) ? $this->distance($req->lat, $req->long, $kary_id) : false;
-            $ipLokasi = (!$deniedInfo && !$distance && $kary_id) ? $this->checkIpScope($kary_id, $clientIp) : false;
-
             $data = [];
             if ($deniedInfo) {
                 $data["on_scope"] = false;
@@ -1348,6 +1354,20 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
             return $this->helper->customResponse("Anda sudah checkout hari ini", 422);
         }
 
+        // 2b. Validasi Scope (GPS / IP Kantor) dan Izin Out-Scope
+        $scopeEval = $this->evaluateScope($kary_id, $req->lat, $req->long);
+        $clientIp = $scopeEval['clientIp'];
+        $deniedInfo = $scopeEval['deniedInfo'];
+        $distance = $scopeEval['distance'];
+        $ipLokasi = $scopeEval['ipLokasi'];
+
+        if (!$scopeEval['onScope'] && !$this->canEmployeeOutScope($kary_id, $now)) {
+            $denyMsg = $deniedInfo
+                ? "Checkout ditolak: Alamat IP Anda ({$clientIp}) ditolak dan Anda tidak memiliki izin absen di luar area (Out Scope)."
+                : "Checkout ditolak: Anda berada di luar area/IP kantor (Out Scope) dan tidak memiliki izin absen di luar area.";
+            return $this->helper->customResponse($denyMsg, 422);
+        }
+
         // ====================================================================
         // 3. PROSES UPLOAD GAMBAR
         // ====================================================================
@@ -1398,15 +1418,6 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         // ====================================================================
         DB::beginTransaction();
         try {
-            // Jarak Scope (GPS & IP Kantor)
-            $clientIp = request()->header('X-Forwarded-For') 
-                ? trim(explode(',', request()->header('X-Forwarded-For'))[0])
-                : (request()->header('CF-Connecting-IP') ?: request()->ip());
-
-            $deniedInfo = $kary_id ? $this->isClientIpDenied($kary_id, $clientIp) : false;
-            $distance = (!$deniedInfo && $kary_id) ? $this->distance($req->lat, $req->long, $kary_id) : false;
-            $ipLokasi = (!$deniedInfo && !$distance && $kary_id) ? $this->checkIpScope($kary_id, $clientIp) : false;
-
             if ($deniedInfo) {
                 $onScope = false;
                 $regionName = "Out Scope (IP Ditolak)";
@@ -1762,6 +1773,62 @@ class presensi_absensi extends \App\Models\BasicModels\presensi_absensi
         }
 
         return $locations[0] ?? false;
+    }
+
+    private function evaluateScope($kary_id, $lat, $long): array
+    {
+        $clientIp = request()->header('X-Forwarded-For')
+            ? trim(explode(',', request()->header('X-Forwarded-For'))[0])
+            : (request()->header('CF-Connecting-IP') ?: request()->ip());
+
+        $deniedInfo = $kary_id ? $this->isClientIpDenied($kary_id, $clientIp) : false;
+        $hasCoordinates = is_numeric($lat) && is_numeric($long);
+        $distance = (!$deniedInfo && $kary_id && $hasCoordinates) ? $this->distance($lat, $long, $kary_id) : false;
+        $ipLokasi = (!$deniedInfo && !$distance && $kary_id) ? $this->checkIpScope($kary_id, $clientIp) : false;
+
+        return [
+            'clientIp'   => $clientIp,
+            'deniedInfo' => $deniedInfo,
+            'distance'   => $distance,
+            'ipLokasi'   => $ipLokasi,
+            'onScope'    => !$deniedInfo && ($distance || $ipLokasi),
+        ];
+    }
+
+    private function canEmployeeOutScope($kary_id, Carbon $now): bool
+    {
+        if (empty($kary_id)) {
+            return false;
+        }
+
+        $kary = m_kary::find($kary_id);
+        if (!$kary) {
+            return false;
+        }
+
+        if ($kary->can_outscope === true) {
+            return true;
+        }
+
+        $hasApprovedPerdin = t_rencana_perdin::whereHas('t_perdin', function ($q) use ($now) {
+            $q->whereDate('date_from', '<=', $now)
+              ->whereDate('date_to', '>=', $now);
+        })
+            ->where('m_kary_id', $kary->id)
+            ->where('status', 'APPROVED')
+            ->exists();
+
+        if ($hasApprovedPerdin) {
+            return true;
+        }
+
+        $hasApprovedCuti = t_cuti::where('m_kary_id', $kary->id)
+            ->where('status', 'APPROVED')
+            ->whereDate('date_from', '<=', $now)
+            ->whereDate('date_to', '>=', $now)
+            ->exists();
+
+        return (bool) $hasApprovedCuti;
     }
 
     public function custom_distance_check($req)
