@@ -7,25 +7,53 @@ class m_cost_center extends \App\Models\BasicModels\m_cost_center
     public function __construct()
     {
         parent::__construct();
-        $this->details = ["m_cost_center_d"];
+        if (app()->request->isMethod('GET')) {
+            $this->details = [];
+        }
     }
     
     public $fileColumns    = [ /*file_column*/ ];
 
     public $createAdditionalData = ["creator_id"=>"auth:id"];
     public $updateAdditionalData = ["last_editor_id"=>"auth:id"];
-    public $details = ["m_cost_center_d"];
+    public $details = [];
 
     public function m_cost_center_d()
     {
         return $this->hasMany(\App\Models\CustomModels\m_cost_center_d::class, 'm_cost_center_id', 'id');
     }
 
+    private function validateDetails($details): ?array
+    {
+        if (!is_array($details)) {
+            return null;
+        }
+        foreach ($details as $idx => $row) {
+            $divisiId = is_array($row) ? ($row['m_divisi_id'] ?? null) : ($row->m_divisi_id ?? null);
+            $levelId  = is_array($row) ? ($row['m_level_posisi_id'] ?? null) : ($row->m_level_posisi_id ?? null);
+            if (empty($divisiId) || empty($levelId)) {
+                continue;
+            }
+            if (empty($divisiId) || empty($levelId)) {
+                $rowNum = $idx + 1;
+                return ["Baris detail ke-{$rowNum}: Divisi dan Level wajib diisi lengkap"];
+            }
+        }
+        return null;
+    }
+
     public function createBefore($model, $arrayData, $metaData, $id = null)
     {
+        $this->details = [];
         $req = app()->request;
-        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? []);
-        $this->details = (!empty($details) && is_array($details)) ? ["m_cost_center_d"] : [];
+        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? ($arrayData['m_cost_center_d'] ?? []));
+        if ($errors = $this->validateDetails($details)) {
+            return [
+                "model"  => $model,
+                "data"   => $arrayData,
+                "errors" => $errors,
+            ];
+        }
 
         return [
             "model" => $model,
@@ -35,15 +63,15 @@ class m_cost_center extends \App\Models\BasicModels\m_cost_center
 
     public function updateBefore( $model, $arrayData, $metaData, $id=null )
     {
+        $this->details = [];
         $req = app()->request;
-        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? []);
-        if (!empty($details) && is_array($details)) {
-            $this->details = ["m_cost_center_d"];
-        } else {
-            if (!empty($id)) {
-                \DB::table('m_cost_center_d')->where('m_cost_center_id', $id)->delete();
-            }
-            $this->details = [];
+        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? ($arrayData['m_cost_center_d'] ?? []));
+        if ($errors = $this->validateDetails($details)) {
+            return [
+                "model"  => $model,
+                "data"   => $arrayData,
+                "errors" => $errors,
+            ];
         }
 
         $newArrayData  = array_merge( $arrayData,[] );
@@ -54,21 +82,62 @@ class m_cost_center extends \App\Models\BasicModels\m_cost_center
         ];
     }
 
-    public function onRetrieved($model)
+    public function createAfter($model, $arrayData, $metaData, $id = null)
     {
-        if (!empty($model->id)) {
-            $details = \DB::table('m_cost_center_d')
-                ->where('m_cost_center_id', $model->id)
-                ->orderBy('id', 'asc')
-                ->get();
-            $model->setRelation('m_cost_center_d', $details);
+        $realId = is_object($model) ? $model->id : ($model['id'] ?? $id);
+        $req = app()->request;
+        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? ($arrayData['m_cost_center_d'] ?? []));
+        $this->syncDetails($realId, $details);
+        return true;
+    }
+
+    public function updateAfter($model, $arrayData, $metaData, $id = null)
+    {
+        $realId = is_object($model) ? $model->id : ($model['id'] ?? $id);
+        $req = app()->request;
+        $details = $req->input('m_cost_center_d', $req->m_cost_center_d ?? ($arrayData['m_cost_center_d'] ?? []));
+        $this->syncDetails($realId, $details);
+        return true;
+    }
+
+    private function syncDetails($costCenterId, $details)
+    {
+        if (empty($costCenterId)) {
+            return;
+        }
+        if (!is_array($details)) {
+            $details = [];
+        }
+
+        \DB::table('m_cost_center_d')->where('m_cost_center_id', $costCenterId)->delete();
+
+        $userId = auth()->user()?->id ?? null;
+        $now = \Carbon\Carbon::now();
+
+        foreach ($details as $row) {
+            $divisiId = is_array($row) ? ($row['m_divisi_id'] ?? null) : ($row->m_divisi_id ?? null);
+            $levelId  = is_array($row) ? ($row['m_level_posisi_id'] ?? null) : ($row->m_level_posisi_id ?? null);
+
+            if (empty($divisiId) || empty($levelId)) {
+                continue;
+            }
+
+            \DB::table('m_cost_center_d')->insert([
+                'm_cost_center_id'  => $costCenterId,
+                'm_divisi_id'       => $divisiId,
+                'm_level_posisi_id' => $levelId,
+                'creator_id'        => $userId,
+                'last_editor_id'    => $userId,
+                'created_at'        => $now,
+                'updated_at'        => $now,
+            ]);
         }
     }
 
     public function transformRowData(array $row)
     {
         $id = $row['this.id'] ?? $row['id'] ?? null;
-        if ($id && (!isset($row['m_cost_center_d']) || empty($row['m_cost_center_d']))) {
+        if ($id) {
             $details = \DB::table('m_cost_center_d')
                 ->where('m_cost_center_id', $id)
                 ->orderBy('id', 'asc')
