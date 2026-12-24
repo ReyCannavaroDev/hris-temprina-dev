@@ -114,8 +114,8 @@ const distributeTakeHomePay = () => {
   const takeHomePay = parseFloat(values.take_home_pay) || 0;
 
   values.gaji_pokok = takeHomePay * 0.75;
-  values.tunjangan_produktifitas = takeHomePay * 0.15;
-  values.tunjangan_transport = takeHomePay * 0.10;
+  values.tunjangan_produktifitas = takeHomePay * 0.20;
+  values.tunjangan_transport = takeHomePay * 0.05;
 
 
 
@@ -342,8 +342,8 @@ async function updateWaifu(grading_id) {
       const totalMax = parseFloat(initialValues.max);
       if (!isNaN(totalMax)) {
         values.gaji_pokok = Math.floor(totalMax * 0.75);
-        values.tunjangan_produktifitas = Math.floor(totalMax * 0.15);
-        values.tunjangan_transport = Math.floor(totalMax * 0.10);
+        values.tunjangan_produktifitas = Math.floor(totalMax * 0.20);
+        values.tunjangan_transport = Math.floor(totalMax * 0.05);
         console.log('Gaji Pokok:', values.gaji_pokok);
         console.log('Tunjangan Produktifitas:', values.tunjangan_produktifitas);
         console.log('Tunjangan Transport:', values.tunjangan_transport);
