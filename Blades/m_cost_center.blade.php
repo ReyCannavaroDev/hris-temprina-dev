@@ -103,7 +103,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(item, i) in detailArr" :key="item.id" class="border-t" v-if="detailArr.length > 0">
+            <tr v-for="(item, i) in detailArr" :key="item.__id || item.id || i" class="border-t" v-if="detailArr.length > 0">
               <td class="p-2 text-center border border-[#CACACA]">
                 {{ i + 1 }}.
               </td>
@@ -147,8 +147,9 @@
                             url: `${store.server.url_backend}/operation/m_general`,
                             headers: { 'Content-Type': 'Application/json', Authorization: `${store.user.token_type} ${store.user.token}`},
                             params: {
-                              //scopes:'Name',
+                              simplest: true,
                               where: `this.is_active='true' AND this.group='MASTER_DIVISI'`,
+                              paginate: 200,
                             }
                       }" placeholder="" label="" fa-icon="sort-desc" :check="false" />
                   </td>
@@ -167,7 +168,8 @@
                         where: `this.is_active = 'true'`,
                         simplest:true,
                         transform:false,
-                        join:false
+                        join:false,
+                        paginate: 200
                       }
                   }"
                   placeholder="" label="" fa-icon="" :check="false"

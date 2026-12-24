@@ -54,9 +54,10 @@ onBeforeMount(async () => {
       if (!res.ok) throw new Error("Failed when trying to read data")
       const resultJson = await res.json()
       initialValues = resultJson.data
+      detailArr.value = []
       initialValues.m_cost_center_d?.forEach((items) => {
         items.__id = ++_id
-        detailArr.value = [items, ...detailArr.value]
+        detailArr.value = [...detailArr.value, items]
       })
     } catch (err) {
       isBadForm.value = true
@@ -130,6 +131,10 @@ function onReset() {
       for (const key in initialValues) {
         values[key] = initialValues[key]
       }
+      detailArr.value = []
+      initialValues.m_cost_center_d?.forEach((items) => {
+        detailArr.value = [...detailArr.value, { ...items, __id: ++_id }]
+      })
     }
   })
 }
