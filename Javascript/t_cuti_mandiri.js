@@ -214,7 +214,7 @@ onBeforeMount(async () => {
   values.direktorat = store.user.data?.direktorat
 
 
-  if (isRead && currentMenu?.can_read) {
+  if (isRead && (currentMenu?.can_read || route.query.is_approval)) {
     //  READ DATA
     try {
       let dataURL = ''

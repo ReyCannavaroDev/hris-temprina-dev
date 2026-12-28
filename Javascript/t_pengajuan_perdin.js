@@ -48,7 +48,7 @@ const values = reactive({
 
 onBeforeMount(async () => {
     // onReset()
-    if (isRead && currentMenu?.can_read) {
+    if (isRead && (currentMenu?.can_read || route.query.is_approval)) {
         //  READ DATA
         try {
             let dataURL = ''

@@ -54,7 +54,7 @@ const values = reactive({
 })
 
 onBeforeMount(async () => {
-  if (isRead && currentMenu?.can_read) {
+  if (isRead && (currentMenu?.can_read || route.query.is_approval)) {
     try {
       if (route.query.is_approval) {
         const dataURLAprv = `${store.server.url_backend}/operation${endpointApi}/app_detail?id=${route.params.id}`

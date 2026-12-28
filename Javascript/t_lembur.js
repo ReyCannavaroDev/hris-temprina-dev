@@ -92,7 +92,7 @@ onBeforeMount(async () => {
   // tampilkan default direktorat dengan store user comp.nama
   values.direktorat = store.user.data?.direktorat
 
-  if (isRead && currentMenu?.can_read) {
+  if (isRead && (currentMenu?.can_read || route.query.is_approval)) {
     //  READ DATA
     try {
       let dataURL = ''

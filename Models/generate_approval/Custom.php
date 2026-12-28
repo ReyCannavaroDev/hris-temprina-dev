@@ -98,6 +98,8 @@ class generate_approval extends \App\Models\BasicModels\generate_approval
             $user = \DB::table('default_users')->where('id', $user_id)->first();
             $myKaryId = $user ? $user->m_kary_id : null;
 
+            $branchNames = \DB::table('m_branch')->pluck('name', 'id');
+
             $filtered = $outstanding->getCollection()->filter(function ($item) use ($myKaryId) {
                 if (($item->trx_table ?? '') === 't_evaluasi_pelatihan') {
                     $eval = \DB::table('t_evaluasi_pelatihan')->where('id', $item->trx_id)->first();
@@ -114,7 +116,7 @@ class generate_approval extends \App\Models\BasicModels\generate_approval
                     }
                 }
                 return true;
-            })->transform(function ($item) {
+            })->transform(function ($item) use ($branchNames) {
                 if (($item->form_name ?? '') === 't_request_pelatihan' || ($item->trx_table ?? '') === 't_request_pelatihan') {
                     $item->form_name = 't_req_pelatihan';
                 }
@@ -123,6 +125,13 @@ class generate_approval extends \App\Models\BasicModels\generate_approval
                 }
                 if (!empty($item->trx_date)) {
                     $item->tanggal_terbuat = Carbon::parse($item->trx_date)->format('d-m-Y');
+                }
+                if (empty($item->branch_name)) {
+                    $branchId = $item->m_branch_id ?? null;
+                    if (!$branchId && !empty($item->next_approve_det_id)) {
+                        $branchId = \DB::table('generate_approval_d')->where('id', $item->next_approve_det_id)->value('m_branch_id');
+                    }
+                    $item->branch_name = $branchId ? ($branchNames[$branchId] ?? '-') : '-';
                 }
                 return $item;
             })->values();

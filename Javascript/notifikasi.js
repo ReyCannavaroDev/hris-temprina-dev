@@ -18,16 +18,6 @@ const currentUser = store.user.data
 const endpointApi = '/generate_approval/outstanding'
 onBeforeMount(()=>{
   document.title = 'Notification'
-
-  const respoData = localStorage.getItem('respo')
-  if (respoData) {
-    const respoValues = JSON.parse(respoData)
-    console.log('ini respo', respoValues)
-    values.m_comp_id = respoValues.m_comp_id
-    values.m_subcomp_id = respoValues.m_subcomp_id
-    values.m_branch_id = respoValues.m_branch_id
-    console.log('ini comp',values.m_comp_id)
-  }
 })
 
 let initialValues = {}
@@ -52,13 +42,6 @@ async function loadTable() {
       isRequesting.value = true
 
       const fixedParams = new URLSearchParams(params)
-      if (values?.m_branch_id) {
-        fixedParams.append('m_branch_id', values.m_branch_id)
-      }
-
-      if (values?.m_subcomp_id) {
-        fixedParams.append('m_subcomp_id', values.m_subcomp_id)
-      }
 
       const res = await fetch(dataURL + '?' + fixedParams, {
         headers: {

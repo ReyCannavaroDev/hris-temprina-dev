@@ -64,7 +64,7 @@ function changeFormatDate(dateInput) {
 }
 
 onBeforeMount(async () => {
-  if (isRead && currentMenu?.can_read) {
+  if (isRead && (currentMenu?.can_read || route.query.is_approval)) {
     try {
       let dataURL = ''
       let dataURLAprv = ''

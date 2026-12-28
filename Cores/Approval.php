@@ -357,20 +357,24 @@ class Approval
         $next = true;
         $code = "";
 
-        $respo_active = getCore('Respo')->checkRespoActive();
-        $m_comp_id = @$respo_active->m_comp_id;
-        $m_subcomp_id = @$respo_active->m_subcomp_id;
-        $m_branch_id = @$respo_active->m_branch_id;
-
-
-        if ($approval->default_users_id && $approval->default_users_id !== $userAuth->id) {
+        if ($approval->default_users_id && (int) $approval->default_users_id !== (int) $userAuth->id) {
             $text = "Anda tidak memiliki akses untuk menyetujui tiket approval ini";
             $next = false;
             $code = "0000201";
-        }
+        } elseif (!$approval->default_users_id && $approval->m_comp_id && $approval->m_subcomp_id && $approval->m_branch_id) {
+            // Jika approver tidak spesifik per user, cek kecocokan terhadap seluruh respo milik user (lintas respo aktif)
+            $userHasMatchingRespo = \DB::table('default_users_respo as dur')
+                ->join('m_respo as mr', 'mr.id', '=', 'dur.m_respo_id')
+                ->where('dur.default_users_id', $userAuth->id)
+                ->where('dur.is_active', true)
+                ->where(function ($q) use ($approval) {
+                    $q->where('mr.m_comp_id', $approval->m_comp_id)
+                      ->orWhere('mr.m_subcomp_id', $approval->m_subcomp_id)
+                      ->orWhere('mr.m_branch_id', $approval->m_branch_id);
+                })
+                ->exists();
 
-        if ($approval->m_comp_id && $approval->m_subcomp_id && $approval->m_branch_id) {
-            if($approval->m_comp_id != $m_comp_id && $approval->m_subcomp_id != $m_subcomp_id && $approval->m_branch_id != $m_branch_id){
+            if (!$userHasMatchingRespo) {
                 $text = "Anda tidak memiliki akses untuk menyetujui tiket approval ini";
                 $next = false;
                 $code = "0000202";
@@ -387,7 +391,7 @@ class Approval
         $user_id = auth()->user()->id;
         $model = new generate_approval;
 
-        $data = generate_approval::selectRaw("generate_approval.*,(select u.name from default_users u where u.id = generate_approval.creator_id) creator")
+        $data = generate_approval::selectRaw("generate_approval.*,(select u.name from default_users u where u.id = generate_approval.creator_id) creator,(select mb.name from m_branch mb where mb.id = generate_approval.m_branch_id) branch_name")
             ->leftJoin('default_users', 'default_users.id', 'generate_approval.creator_id')
             ->whereRaw("
                 generate_approval.status = 'PROGRESS' 
