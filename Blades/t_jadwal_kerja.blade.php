@@ -182,7 +182,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(item, i) in detailArr" :key="item.id" class="border-t" v-if="detailArr.length > 0">
+              <tr v-for="(item, i) in detailArr" :key="item.id || item.day_num || i" class="border-t" v-if="detailArr.length > 0">
                 <td class="text-[12px] text-center border border-[#CACACA]">
                   {{ i + 1 }}.
                 </td>

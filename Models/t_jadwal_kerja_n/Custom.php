@@ -72,6 +72,11 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
             if (empty($tipeHari)) $tipeHari = 'KERJA';
             $det['tipe_hari'] = $tipeHari;
 
+            $storedMulai = trim((string)($det['waktu_mulai'] ?? ''));
+            $storedAkhir = trim((string)($det['waktu_akhir'] ?? ''));
+            $hasStoredMulai = !empty($storedMulai) && $storedMulai !== '--:--';
+            $hasStoredAkhir = !empty($storedAkhir) && $storedAkhir !== '--:--';
+
             if ($tipeHari !== 'LIBUR' && !empty($det['m_jam_kerja_id'])) {
                 $m_jam_kerja = \DB::table('m_jam_kerja')->where('id', $det['m_jam_kerja_id'])->first();
                 if ($m_jam_kerja) {
@@ -79,12 +84,14 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
                     $det['m_jam_kerja.kode'] = $m_jam_kerja->kode;
                     $det['m_jam_kerja.waktu_mulai'] = $m_jam_kerja->waktu_mulai;
                     $det['m_jam_kerja.waktu_akhir'] = $m_jam_kerja->waktu_akhir;
-                    $det['start_jam_kerja'] = $m_jam_kerja->waktu_mulai;
-                    $det['end_jam_kerja'] = $m_jam_kerja->waktu_akhir;
-                    $det['start'] = $m_jam_kerja->waktu_mulai;
-                    $det['end'] = $m_jam_kerja->waktu_akhir;
-                    $det['waktu_mulai'] = $m_jam_kerja->waktu_mulai;
-                    $det['waktu_akhir'] = $m_jam_kerja->waktu_akhir;
+                    $finalMulai = $hasStoredMulai ? $storedMulai : $m_jam_kerja->waktu_mulai;
+                    $finalAkhir = $hasStoredAkhir ? $storedAkhir : $m_jam_kerja->waktu_akhir;
+                    $det['start_jam_kerja'] = $finalMulai;
+                    $det['end_jam_kerja'] = $finalAkhir;
+                    $det['start'] = $finalMulai;
+                    $det['end'] = $finalAkhir;
+                    $det['waktu_mulai'] = $finalMulai;
+                    $det['waktu_akhir'] = $finalAkhir;
                     $det['jam_kerja'] = $m_jam_kerja->id;
                 }
             } elseif ($tipeHari === 'LIBUR') {
@@ -101,6 +108,10 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
                 $det['end'] = $det['waktu_akhir'] ?? '--:--';
                 $det['start_jam_kerja'] = $det['waktu_mulai'] ?? '--:--';
                 $det['end_jam_kerja'] = $det['waktu_akhir'] ?? '--:--';
+            }
+
+            if (!array_key_exists('desc', $det) || $det['desc'] === null) {
+                $det['desc'] = '';
             }
 
             if (!isset($det['day']) && isset($det['hari'])) $det['day'] = $det['hari'];
@@ -158,13 +169,13 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
     private function extractDetailsInput(array $arrayData = []): ?array
     {
         $req = app('request');
-        if (isset($arrayData['t_jadwal_kerja_d_hari_n']) && is_array($arrayData['t_jadwal_kerja_d_hari_n'])) {
-            return $arrayData['t_jadwal_kerja_d_hari_n'];
-        }
         if (isset($arrayData['t_jadwal_kerja_det_hari']) && is_array($arrayData['t_jadwal_kerja_det_hari'])) {
             return $arrayData['t_jadwal_kerja_det_hari'];
         }
-        $payload = $req->input('t_jadwal_kerja_d_hari_n') ?? $req->input('t_jadwal_kerja_det_hari');
+        if (isset($arrayData['t_jadwal_kerja_d_hari_n']) && is_array($arrayData['t_jadwal_kerja_d_hari_n'])) {
+            return $arrayData['t_jadwal_kerja_d_hari_n'];
+        }
+        $payload = $req->input('t_jadwal_kerja_det_hari') ?? $req->input('t_jadwal_kerja_d_hari_n');
         return is_array($payload) ? $payload : null;
     }
 
@@ -254,7 +265,8 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
             'minggu' => 7, 'ahad' => 7, 'sunday' => 7,
         ];
 
-        $normalizeByDay = function ($rows) use ($dayMap) {
+        $hasDescCol = \Schema::hasColumn('t_jadwal_kerja_d_hari_n', 'desc');
+        $normalizeByDay = function ($rows) use ($dayMap, $hasDescCol) {
             $out = [];
             foreach ($rows as $idx => $r) {
                 $r = (array)$r;
@@ -267,12 +279,16 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
                 if ($mulai === '00:00' || $mulai === '--:--' || $mulai === '') $mulai = '00:00:00';
                 if ($akhir === '00:00' || $akhir === '--:--' || $akhir === '') $akhir = '00:00:00';
 
-                $out[$dayNum] = [
+                $item = [
                     'tipe_hari' => $tipeHari,
                     'm_jam_kerja_id' => $isLibur ? '' : (string)($r['m_jam_kerja_id'] ?? ''),
                     'waktu_mulai' => substr($mulai, 0, 5),
                     'waktu_akhir' => substr($akhir, 0, 5),
                 ];
+                if ($hasDescCol) {
+                    $item['desc'] = trim((string)($r['desc'] ?? ''));
+                }
+                $out[$dayNum] = $item;
             }
             ksort($out);
             return $out;
@@ -399,6 +415,9 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
             ->where('t_jadwal_kerja_id', $id)
             ->get();
 
+        $hasDescNew = \Schema::hasColumn('t_jadwal_kerja_d_hari_n', 'desc');
+        $hasDescLegacy = \Schema::hasColumn('t_jadwal_kerja_det_hari', 'desc');
+
         $now = \Carbon\Carbon::now();
         $keptNewIds = [];
         $keptLegacyIds = [];
@@ -436,37 +455,36 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
                 $waktuAkhir = '00:00:00';
             }
 
+            $descVal = isset($d['desc']) && $d['desc'] !== '' ? (string)$d['desc'] : null;
+
             $matchedNew = $existingNew->first(function($row) use ($dayNum, $dayName, $d) {
                 if (!empty($d['id']) && $row->id == $d['id']) return true;
                 if (!empty($row->day_num) && (int)$row->day_num === $dayNum) return true;
                 return strtolower(trim((string)$row->day)) === strtolower(trim((string)$dayName));
             });
 
+            $newData = [
+                'm_jam_kerja_id' => $jamKerjaId,
+                'day'            => $dayName,
+                'day_num'        => $dayNum,
+                'tipe_hari'      => $tipeHari,
+                'waktu_mulai'    => $waktuMulai,
+                'waktu_akhir'    => $waktuAkhir,
+                'updated_at'     => $now,
+            ];
+            if ($hasDescNew) {
+                $newData['desc'] = $descVal;
+            }
+
             if ($matchedNew) {
                 \DB::table('t_jadwal_kerja_d_hari_n')
                     ->where('id', $matchedNew->id)
-                    ->update([
-                        'm_jam_kerja_id' => $jamKerjaId,
-                        'day'            => $dayName,
-                        'day_num'        => $dayNum,
-                        'tipe_hari'      => $tipeHari,
-                        'waktu_mulai'    => $waktuMulai,
-                        'waktu_akhir'    => $waktuAkhir,
-                        'updated_at'     => $now,
-                    ]);
+                    ->update($newData);
                 $keptNewIds[] = $matchedNew->id;
             } else {
-                $insertedNewId = \DB::table('t_jadwal_kerja_d_hari_n')->insertGetId([
-                    't_jadwal_kerja_n_id' => $id,
-                    'm_jam_kerja_id'      => $jamKerjaId,
-                    'day'                 => $dayName,
-                    'day_num'             => $dayNum,
-                    'tipe_hari'           => $tipeHari,
-                    'waktu_mulai'         => $waktuMulai,
-                    'waktu_akhir'         => $waktuAkhir,
-                    'created_at'          => $now,
-                    'updated_at'          => $now,
-                ]);
+                $newData['t_jadwal_kerja_n_id'] = $id;
+                $newData['created_at'] = $now;
+                $insertedNewId = \DB::table('t_jadwal_kerja_d_hari_n')->insertGetId($newData);
                 $keptNewIds[] = $insertedNewId;
             }
 
@@ -476,31 +494,28 @@ class t_jadwal_kerja_n extends \App\Models\BasicModels\t_jadwal_kerja_n
                 return strtolower(trim((string)$row->day)) === strtolower(trim((string)$dayName));
             });
 
+            $legData = [
+                'm_jam_kerja_id' => $jamKerjaId,
+                'day'            => $dayName,
+                'day_num'        => $dayNum,
+                'tipe_hari'      => $tipeHari,
+                'waktu_mulai'    => $waktuMulai,
+                'waktu_akhir'    => $waktuAkhir,
+                'updated_at'     => $now,
+            ];
+            if ($hasDescLegacy) {
+                $legData['desc'] = $descVal;
+            }
+
             if ($matchedLeg) {
                 \DB::table('t_jadwal_kerja_det_hari')
                     ->where('id', $matchedLeg->id)
-                    ->update([
-                        'm_jam_kerja_id' => $jamKerjaId,
-                        'day'            => $dayName,
-                        'day_num'        => $dayNum,
-                        'tipe_hari'      => $tipeHari,
-                        'waktu_mulai'    => $waktuMulai,
-                        'waktu_akhir'    => $waktuAkhir,
-                        'updated_at'     => $now,
-                    ]);
+                    ->update($legData);
                 $keptLegacyIds[] = $matchedLeg->id;
             } else {
-                $insertedLegId = \DB::table('t_jadwal_kerja_det_hari')->insertGetId([
-                    't_jadwal_kerja_id' => $id,
-                    'm_jam_kerja_id'    => $jamKerjaId,
-                    'day'               => $dayName,
-                    'day_num'           => $dayNum,
-                    'tipe_hari'         => $tipeHari,
-                    'waktu_mulai'       => $waktuMulai,
-                    'waktu_akhir'       => $waktuAkhir,
-                    'created_at'        => $now,
-                    'updated_at'        => $now,
-                ]);
+                $legData['t_jadwal_kerja_id'] = $id;
+                $legData['created_at'] = $now;
+                $insertedLegId = \DB::table('t_jadwal_kerja_det_hari')->insertGetId($legData);
                 $keptLegacyIds[] = $insertedLegId;
             }
         }

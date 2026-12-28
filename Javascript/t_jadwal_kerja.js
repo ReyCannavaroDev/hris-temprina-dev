@@ -206,8 +206,9 @@ onBeforeMount(async () => {
 
   for (const key in initialValues) {
     values[key] = initialValues[key]
-
   }
+  delete values.t_jadwal_kerja_d_hari_n
+  delete values.t_jadwal_kerja_det_hari
 })
 
 function onBack() {
@@ -240,7 +241,11 @@ async function onSave() {
   if (!result.isConfirmed) return;
 
   if (detailArr.value) {
-    const invalid = detailArr.value.some(item => (item.tipe_hari !== 'LIBUR') && !item.m_jam_kerja_id);
+    const invalid = detailArr.value.some(item => {
+      if (item.tipe_hari === 'LIBUR') return false;
+      const hasTime = item.waktu_mulai && item.waktu_mulai !== '--:--' && item.waktu_akhir && item.waktu_akhir !== '--:--';
+      return !item.m_jam_kerja_id && !hasTime;
+    });
     if (invalid) {
       await swal.fire({
         icon: 'error',
@@ -251,11 +256,12 @@ async function onSave() {
     detailArr.value.forEach(item => {
       if (item.tipe_hari === 'LIBUR') {
         item.m_jam_kerja_id = null;
-        item.waktu_mulai = item.waktu_mulai && item.waktu_mulai !== '--:--' ? item.waktu_mulai : '00:00';
-        item.waktu_akhir = item.waktu_akhir && item.waktu_akhir !== '--:--' ? item.waktu_akhir : '00:00';
+        item.waktu_mulai = '00:00';
+        item.waktu_akhir = '00:00';
       }
     });
     values.t_jadwal_kerja_det_hari = detailArr.value;
+    values.t_jadwal_kerja_d_hari_n = detailArr.value;
   }
 
 
@@ -263,7 +269,9 @@ async function onSave() {
     const isCreating = ['Create', 'Copy', 'Tambah'].includes(actionText.value);
     const dataURL = `${store.server.url_backend}/operation/${endpointApi}${isCreating ? '' : '/' + route.params.id}`;
     isRequesting.value = true;
-    values.nomor = '1'
+    if (isCreating) {
+      values.nomor = '1'
+    }
     const res = await fetch(dataURL, {
       method: isCreating ? 'POST' : 'PUT',
       headers: {
